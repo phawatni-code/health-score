@@ -278,6 +278,7 @@ export function importPasted(input: string): ImportResult {
   if (!t) throw new Error('ไม่มีข้อความที่วาง');
   if (t.startsWith('{') || t.startsWith('[') || t.includes('\n')) return importText(t);
   const m = t.match(/#import=([A-Za-z0-9_-]+)/) ?? t.match(/^([A-Za-z0-9_-]{16,})$/);
+  if (/#import=[A-Za-z0-9_-]*(…|\.\.\.)/.test(t)) throw new Error('ลิงก์ถูกตัดกลางทาง (มี … อยู่ข้างใน) ต้องคัดลอกลิงก์เต็มๆ');
   if (!m) throw new Error('ไม่ใช่ลิงก์นำเข้าที่ถูกต้อง');
   let text: string;
   try {
@@ -286,5 +287,9 @@ export function importPasted(input: string): ImportResult {
   } catch {
     throw new Error('ลิงก์นำเข้าไม่สมบูรณ์ ลองคัดลอกใหม่ทั้งลิงก์');
   }
-  return importText(text);
+  try {
+    return importText(text);
+  } catch {
+    throw new Error('ลิงก์นำเข้าไม่สมบูรณ์ ลองคัดลอกใหม่ทั้งลิงก์');
+  }
 }
