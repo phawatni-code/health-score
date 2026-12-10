@@ -15,6 +15,33 @@ export function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, n
   return [ref, w];
 }
 
+export type DayNav = { date: string; dates: string[]; isLatest: boolean; prev: boolean; next: boolean; onPrev: () => void; onNext: () => void; onPick: (date: string) => void };
+
+const TH_WD = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+const TH_MO = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+export const dayLabel = (s: string) => {
+  const d = new Date(`${s.slice(0, 10)}T00:00:00Z`);
+  return `${TH_WD[d.getUTCDay()]} ${d.getUTCDate()} ${TH_MO[d.getUTCMonth()]}`;
+};
+
+/** Day switcher: arrows plus a pill that opens the native date picker. */
+export function DayBar({ nav }: { nav: DayNav }) {
+  const arrow = (dir: 'l' | 'r') => (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={dir === 'l' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} /></svg>
+  );
+  return (
+    <header className="daybar">
+      <button className="day-arrow" onClick={nav.onPrev} disabled={!nav.prev} aria-label="วันก่อนหน้า">{arrow('l')}</button>
+      <label className="day-pill">
+        {nav.isLatest ? 'วันนี้' : dayLabel(nav.date)}
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden><path d="M6 9l6 6 6-6" /></svg>
+        <input type="date" aria-label="เลือกวันที่" value={nav.date} min={nav.dates[0]} max={nav.dates[nav.dates.length - 1]} onChange={(e) => e.target.value && nav.onPick(e.target.value)} />
+      </label>
+      <button className="day-arrow" onClick={nav.onNext} disabled={!nav.next} aria-label="วันถัดไป">{arrow('r')}</button>
+    </header>
+  );
+}
+
 export function Card({ title, right, children, id }: { title?: ReactNode; right?: ReactNode; children: ReactNode; id?: string }) {
   return (
     <section className="card" id={id}>
@@ -240,10 +267,11 @@ type ChartProps = {
   valueFormat?: (v: number | null, s: Series) => string;
   refs?: { y: number; label: string }[];
   ariaLabel: string;
+  onOpen?: (i: number) => void;
 };
 
 /** Bars (stacked when several) + lines on one axis, with tap/hover read-out. */
-export function Chart({ dates, series, barColors, yMin, yMax, height = 180, yFormat = (v) => String(Math.round(v)), valueFormat, refs = [], ariaLabel }: ChartProps) {
+export function Chart({ dates, series, barColors, yMin, yMax, height = 180, yFormat = (v) => String(Math.round(v)), valueFormat, refs = [], ariaLabel, onOpen }: ChartProps) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const chartId = cleanId(useId());
@@ -297,7 +325,7 @@ export function Chart({ dates, series, barColors, yMin, yMax, height = 180, yFor
           aria-label={ariaLabel}
           onPointerDown={(e) => pick(e.clientX, e.currentTarget)}
           onPointerMove={(e) => pick(e.clientX, e.currentTarget)}
-          onPointerLeave={() => setHover(null)}
+          onPointerLeave={(e) => { if (e.pointerType === 'mouse') setHover(null); }}
         >
           {ticks.map((t) => (
             <g key={t}>
@@ -367,7 +395,7 @@ export function Chart({ dates, series, barColors, yMin, yMax, height = 180, yFor
         </svg>
       )}
       {hover != null && (
-        <div className="tip" style={{ left: Math.min(Math.max(0, cx(hover) - 70), W - 150) }}>
+        <div className={`tip ${onOpen ? 'tip-open' : ''}`} style={{ left: Math.min(Math.max(0, cx(hover) - 70), W - 150) }}>
           <b>{shortDate(dates[hover])}</b>
           {series.map((s) => (
             <div key={s.key}>
@@ -375,6 +403,7 @@ export function Chart({ dates, series, barColors, yMin, yMax, height = 180, yFor
               <span className="tip-k">{s.label}</span> {fmtV(s.values[hover], s)}
             </div>
           ))}
+          {onOpen && <button className="tip-btn" onClick={() => onOpen(hover)}>ดูวันนี้ ›</button>}
         </div>
       )}
     </div>

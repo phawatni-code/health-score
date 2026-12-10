@@ -7,12 +7,14 @@ import type { DayScore, Labs, Profile } from '../lib/types';
 
 const sign = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v).toFixed(1)}`;
 
-export function Age({ history, profile, labs, onSaveLabs }: { history: DayScore[]; profile: Profile; labs: Labs[]; onSaveLabs: (l: Labs) => void }) {
+export function Age({ history, profile, labs, onSaveLabs, onDeleteLabs }: { history: DayScore[]; profile: Profile; labs: Labs[]; onSaveLabs: (l: Labs, replaceDate?: string) => void; onDeleteLabs: (date: string) => void }) {
   const w = wearableAge(history, profile);
   const latest = labs[labs.length - 1];
   const p = phenoAge(latest, profile.age);
   const female = profile.sex === 'female';
-  const [editing, setEditing] = useState(false);
+  const [mode, setMode] = useState<null | 'edit' | 'new'>(null);
+  const [selDate, setSelDate] = useState<string | null>(null);
+  const shown = labs.find((l) => l.date === selDate) ?? latest;
 
   if (!profile.age) {
     return (
@@ -64,15 +66,33 @@ export function Age({ history, profile, labs, onSaveLabs }: { history: DayScore[
         </Card>
       )}
 
-      <Card title="ผลตรวจเลือดล่าสุด" right={<button className="link" onClick={() => setEditing((e) => !e)}>{editing ? 'ปิด' : latest ? 'เพิ่ม/แก้ไข' : 'เพิ่มผลตรวจ'}</button>}>
-        {latest ? (
+      <Card id="labs" title="ผลตรวจเลือด" right={!mode && shown ? <button className="link" onClick={() => setMode('edit')}>แก้ไข</button> : undefined}>
+        {labs.length > 1 && !mode && (
+          <div className="chips">
+            {labs.map((l) => (
+              <button key={l.date} className={`chip ${shown?.date === l.date ? 'on' : ''}`} onClick={() => setSelDate(l.date)}>{shortDate(l.date)} {Number(l.date.slice(0, 4)) + 543}</button>
+            ))}
+          </div>
+        )}
+        {mode ? (
           <>
-            <p className="muted small">ตรวจวันที่ {shortDate(latest.date)} {Number(latest.date.slice(0, 4)) + 543}</p>
+            <p className="muted small">{mode === 'edit' ? 'แก้ค่าแล้วกดบันทึก ช่องที่ลบให้ว่างจะถูกลบออก' : 'กรอกเฉพาะค่าที่มี ช่องอื่นปล่อยว่างได้'}</p>
+            <LabForm
+              key={mode + (shown?.date ?? '')}
+              initial={mode === 'edit' ? shown : undefined}
+              onCancel={() => setMode(null)}
+              onDelete={mode === 'edit' && shown ? () => { if (window.confirm('ลบผลตรวจชุดนี้?')) { onDeleteLabs(shown.date); setSelDate(null); setMode(null); } } : undefined}
+              onSave={(l) => { onSaveLabs(l, mode === 'edit' ? shown?.date : undefined); setSelDate(l.date); setMode(null); }}
+            />
+          </>
+        ) : shown ? (
+          <>
+            <p className="muted small">ตรวจวันที่ {shortDate(shown.date)} {Number(shown.date.slice(0, 4)) + 543}{shown !== latest ? ' · อายุจากผลเลือดด้านบนคิดจากผลล่าสุด' : ''}</p>
             <table className="tbl">
               <thead><tr><th>รายการ</th><th>ผล</th><th>เกณฑ์</th><th>สถานะ</th></tr></thead>
               <tbody>
-                {LAB_DEFS.filter((d) => latest[d.key] != null && d.key !== 'date')
-                  .map((d) => ({ d, v: latest[d.key] as number, st: labStatus(d, latest[d.key] as number, female) }))
+                {LAB_DEFS.filter((d) => shown[d.key] != null && d.key !== 'date')
+                  .map((d) => ({ d, v: shown[d.key] as number, st: labStatus(d, shown[d.key] as number, female) }))
                   .sort((a, b) => Number(a.st === 'normal') - Number(b.st === 'normal'))
                   .map(({ d, v, st }) => (
                     <tr key={d.key}>
@@ -86,9 +106,14 @@ export function Age({ history, profile, labs, onSaveLabs }: { history: DayScore[
             </table>
           </>
         ) : (
-          <p className="muted">ยังไม่มีผลตรวจเลือด กด "เพิ่มผลตรวจ" หรือนำเข้าไฟล์ผลแล็บในหน้าตั้งค่า</p>
+          <p className="muted">ยังไม่มีผลตรวจเลือด</p>
         )}
-        {editing && <LabForm initial={latest} onSave={(l) => { onSaveLabs(l); setEditing(false); }} />}
+        {!mode && (
+          <div className="btn-row">
+            {shown && <button className="btn" onClick={() => setMode('edit')}>แก้ไขผลนี้</button>}
+            <button className="btn" onClick={() => setMode('new')}>+ เพิ่มผลตรวจครั้งใหม่</button>
+          </div>
+        )}
       </Card>
 
       <details className="card about">
@@ -100,7 +125,7 @@ export function Age({ history, profile, labs, onSaveLabs }: { history: DayScore[
   );
 }
 
-function LabForm({ initial, onSave }: { initial?: Labs; onSave: (l: Labs) => void }) {
+function LabForm({ initial, onSave, onCancel, onDelete }: { initial?: Labs; onSave: (l: Labs) => void; onCancel: () => void; onDelete?: () => void }) {
   const today = new Date().toISOString().slice(0, 10);
   const [vals, setVals] = useState<Record<string, string>>(() => {
     const o: Record<string, string> = { date: initial?.date ?? today };
@@ -126,7 +151,11 @@ function LabForm({ initial, onSave }: { initial?: Labs; onSave: (l: Labs) => voi
         </label>
       ))}
       {err && <p className="bad small">{err}</p>}
-      <button className="btn primary wide" type="submit">บันทึกผลตรวจ</button>
+      <button className="btn primary wide" type="submit">บันทึก</button>
+      <div className="btn-row wide">
+        <button className="btn" type="button" onClick={onCancel}>ยกเลิก</button>
+        {onDelete && <button className="btn danger" type="button" onClick={onDelete}>ลบผลตรวจชุดนี้</button>}
+      </div>
     </form>
   );
 }

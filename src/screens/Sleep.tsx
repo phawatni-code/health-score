@@ -1,10 +1,10 @@
-import { Card, Chart, Donut, Legend, Ring, Stat } from '../components/ui';
+import { Card, Chart, DayBar, Donut, Legend, Ring, Stat, type DayNav } from '../components/ui';
 import { clock, fmt0, hm, longDate } from '../lib/format';
 import { avg } from '../lib/score';
 import type { DayScore } from '../lib/types';
 import { STAGE_COLORS } from './Today';
 
-export function Sleep({ d, history, base }: { d: DayScore; history: DayScore[]; base: number }) {
+export function Sleep({ d, history, base, nav }: { d: DayScore; history: DayScore[]; base: number; nav: DayNav }) {
   const strainAdd = Math.max(0, d.sleepNeed - base - d.sleepDebt * 0.5);
   const last14 = history.slice(-14);
   const dates = last14.map((r) => r.date);
@@ -12,6 +12,7 @@ export function Sleep({ d, history, base }: { d: DayScore; history: DayScore[]; 
   const avgNeed = avg(last14, 'sleepNeed');
   return (
     <div className="screen">
+      <DayBar nav={nav} />
       <h2 className="screen-title">การนอน</h2>
       <p className="muted">{longDate(d.date)}</p>
 

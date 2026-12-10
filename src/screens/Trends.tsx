@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Card, Chart, Legend } from '../components/ui';
-import { fmt0, fmt1, hm, zoneColor } from '../lib/format';
+import { Card, Chart, dayLabel, Legend } from '../components/ui';
+import { fmt0, fmt1, hm, strainLabel, zoneColor } from '../lib/format';
 import { avg } from '../lib/score';
 import type { DayScore } from '../lib/types';
 
 const PERIODS = [7, 30, 90] as const;
 
-export function Trends({ history }: { history: DayScore[] }) {
+export function Trends({ history, onOpen }: { history: DayScore[]; onOpen: (date: string) => void }) {
   const [days, setDays] = useState<(typeof PERIODS)[number]>(30);
   const rows = history.slice(-days);
   const prevRows = history.slice(-days * 2, -days);
@@ -49,6 +49,7 @@ export function Trends({ history }: { history: DayScore[] }) {
         <Legend items={[{ label: 'เขียว 67–100', color: 'var(--good)' }, { label: 'เหลือง 34–66', color: 'var(--warn)' }, { label: 'แดง 0–33', color: 'var(--bad)' }]} />
         <Chart
           dates={dates}
+          onOpen={(i) => onOpen(dates[i])}
           ariaLabel="กราฟแท่ง Recovery รายวัน แยกสีตามโซน"
           yMin={0}
           yMax={100}
@@ -62,6 +63,7 @@ export function Trends({ history }: { history: DayScore[] }) {
         <Legend items={[{ label: 'HRV (ms)', color: 'var(--good)' }, { label: 'ค่าปกติ 30 วัน', color: 'var(--muted)', dash: true }]} />
         <Chart
           dates={dates}
+          onOpen={(i) => onOpen(dates[i])}
           ariaLabel="กราฟเส้น HRV เทียบค่าปกติ"
           valueFormat={(v) => (v == null ? '—' : `${fmt1(v)} ms`)}
           series={[
@@ -75,6 +77,7 @@ export function Trends({ history }: { history: DayScore[] }) {
         <Legend items={[{ label: 'ชีพจรขณะพัก (bpm)', color: 'var(--bad)' }, { label: 'ค่าปกติ 30 วัน', color: 'var(--muted)', dash: true }]} />
         <Chart
           dates={dates}
+          onOpen={(i) => onOpen(dates[i])}
           ariaLabel="กราฟเส้นชีพจรขณะพักเทียบค่าปกติ"
           valueFormat={(v) => (v == null ? '—' : `${fmt1(v)} bpm`)}
           series={[
@@ -87,6 +90,7 @@ export function Trends({ history }: { history: DayScore[] }) {
       <Card title="Strain">
         <Chart
           dates={dates}
+          onOpen={(i) => onOpen(dates[i])}
           ariaLabel="กราฟแท่ง Strain รายวัน สเกล 0 ถึง 21"
           yMin={0}
           yMax={21}
@@ -99,12 +103,28 @@ export function Trends({ history }: { history: DayScore[] }) {
         <Legend items={[{ label: 'นอนได้ (%)', color: 'var(--sleep)' }]} />
         <Chart
           dates={dates}
+          onOpen={(i) => onOpen(dates[i])}
           ariaLabel="กราฟแท่งเปอร์เซ็นต์การนอนเทียบที่ต้องการ"
           yMin={0}
           yMax={100}
           yFormat={(v) => `${v}%`}
           series={[{ key: 'perf', label: 'นอนได้', color: 'var(--sleep)', kind: 'bar', values: rows.map((r) => r.sleepPerf) }]}
         />
+      </Card>
+
+      <Card title="ย้อนหลังรายวัน" right={<span className="muted small">แตะเพื่อดูวันนั้น</span>}>
+        <div className="day-list">
+          <div className="day-row head" aria-hidden><span>วัน</span><span>Recovery</span><span>นอน</span><span>Strain</span><span /></div>
+          {[...rows].reverse().map((r) => (
+            <button key={r.date} className="day-row" onClick={() => onOpen(r.date)}>
+              <span className="dl-date">{dayLabel(r.date)}</span>
+              <span className="dl-rec"><i style={{ background: zoneColor(r.zone) }} />{fmt0(r.recovery)}%</span>
+              <span>{fmt0(r.sleepPerf)}%<small>{hm(r.sleep)}</small></span>
+              <span>{fmt1(r.strain)}<small>{strainLabel(r.strain)}</small></span>
+              <span className="dl-go">›</span>
+            </button>
+          ))}
+        </div>
       </Card>
     </div>
   );

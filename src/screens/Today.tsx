@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { Card, Gauge, Legend, Ring, Spark } from '../components/ui';
+import { Card, DayBar, Gauge, Legend, Ring, Spark, type DayNav } from '../components/ui';
 import { clock, fmt0, fmt1, hm, shortDate, strainLabel, ZONE_ICON, ZONE_LABEL, zoneColor } from '../lib/format';
 import { MIN_BASE } from '../lib/score';
 import type { DayScore } from '../lib/types';
@@ -15,20 +15,16 @@ function coach(d: DayScore): string {
   return 'ร่างกายยังฟื้นตัวไม่ดี ควรเน้นพัก เดินเบาๆ หรือยืดเหยียด และเข้านอนเร็วขึ้นคืนนี้';
 }
 
-type Props = { d: DayScore; history: DayScore[]; prev: boolean; next: boolean; onPrev: () => void; onNext: () => void; goSleep: () => void; goTrends: () => void };
+type Props = { d: DayScore; history: DayScore[]; nav: DayNav; goSleep: () => void; goTrends: () => void };
 
-export function Today({ d, history, prev, next, onPrev, onNext, goSleep, goTrends }: Props) {
+export function Today({ d, history, nav, goSleep, goTrends }: Props) {
   const zc = zoneColor(d.zone);
   const target = d.target;
   const last14 = history.slice(-14);
   const week = history.slice(-7);
   return (
     <div className="screen">
-      <header className="daybar">
-        <button className="day-arrow" onClick={onPrev} disabled={!prev} aria-label="วันก่อนหน้า"><Chevron dir="l" /></button>
-        <span className="day-pill">{next ? `${wd(d.date)} ${shortDate(d.date)}` : 'วันนี้'}</span>
-        <button className="day-arrow" onClick={onNext} disabled={!next} aria-label="วันถัดไป"><Chevron dir="r" /></button>
-      </header>
+      <DayBar nav={nav} />
 
       <div className="rings3">
         <button className="r3" onClick={goSleep}>

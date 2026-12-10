@@ -46,6 +46,14 @@ export default function App() {
   const cur = idx == null ? last : Math.min(idx, last);
   const day = scores[cur];
   const history = scores.slice(0, cur + 1);
+  const dates = scores.map((r) => r.date);
+  const pickDate = (date: string) => {
+    let i = dates.findIndex((d) => d >= date);
+    if (i < 0) i = last;
+    setIdx(i);
+  };
+  const nav = { date: day?.date ?? '', dates, isLatest: cur === last, prev: cur > 0, next: cur < last, onPrev: () => setIdx(cur - 1), onNext: () => setIdx(cur + 1), onPick: pickDate };
+  const openDay = (date: string) => { pickDate(date); setTab('today'); };
 
   const onImport = (results: ImportResult[]): string => {
     const hasDays = results.some((r) => r.dayCount > 0);
@@ -104,13 +112,19 @@ export default function App() {
             <button className="btn primary" onClick={() => setTab('settings')}>ไปหน้าตั้งค่า</button>
           </div>
         ) : tab === 'today' ? (
-          <Today d={day} history={history} prev={cur > 0} next={cur < last} onPrev={() => setIdx(cur - 1)} onNext={() => setIdx(cur + 1)} goSleep={() => setTab('sleep')} goTrends={() => setTab('trends')} />
+          <Today d={day} history={history} nav={nav} goSleep={() => setTab('sleep')} goTrends={() => setTab('trends')} />
         ) : tab === 'sleep' ? (
-          <Sleep d={day} history={history} base={store.profile.sleepNeed} />
+          <Sleep d={day} history={history} base={store.profile.sleepNeed} nav={nav} />
         ) : tab === 'trends' ? (
-          <Trends history={history} />
+          <Trends history={scores} onOpen={openDay} />
         ) : tab === 'age' ? (
-          <Age history={history} profile={store.profile} labs={store.labs} onSaveLabs={(l) => setStore({ ...store, labs: mergeLabs(store.labs, [l]) })} />
+          <Age
+            history={scores}
+            profile={store.profile}
+            labs={store.labs}
+            onSaveLabs={(l, replaceDate) => setStore({ ...store, labs: [...store.labs.filter((x) => x.date !== l.date && x.date !== replaceDate), l].sort((a, b) => (a.date < b.date ? -1 : 1)) })}
+            onDeleteLabs={(date) => setStore({ ...store, labs: store.labs.filter((x) => x.date !== date) })}
+          />
         ) : (
           <Settings
             store={store}
