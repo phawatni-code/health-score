@@ -125,6 +125,7 @@ export function Settings({ store, onProfile, onImport, onSample, onClear }: Prop
           <button className="btn" onClick={backup} disabled={!dayCount && !store.labs.length}>สำรองข้อมูล</button>
           <button className="btn danger" onClick={() => { if (window.confirm('ลบข้อมูลทั้งหมดในเครื่องนี้?')) onClear(); }}>ลบข้อมูลทั้งหมด</button>
         </div>
+        <p className="muted small">เวอร์ชันแอป: {__BUILD__}</p>
         <p className="muted small">ข้อมูลทั้งหมดเก็บในเครื่องนี้เท่านั้น ไม่ได้ส่งไปที่ไหน ถ้าลบแอปหรือล้างข้อมูล Safari ข้อมูลจะหาย ควรกดสำรองข้อมูลไว้เป็นระยะ ไฟล์สำรองนำเข้ากลับได้ที่ปุ่มนำเข้า</p>
       </Card>
     </div>

@@ -67,6 +67,10 @@ export function Today({ d, history, nav, goSleep, goTrends }: Props) {
         </div>
       </Card>
 
+      {d.rhrSrc !== 'night' && d.hrBins && !d.hr10 && (
+        <div className="hint">ข้อมูลนี้นำเข้าก่อนแอปรองรับชีพจรตอนหลับ นำเข้าไฟล์ Health Auto Export ทั้ง 2 ไฟล์อีกครั้งในหน้าตั้งค่า แล้ว Recovery จะใช้ชีพจรตอนหลับจาก Fitbit</div>
+      )}
+
       <section className="coach" style={{ '--zc': zc } as CSSProperties}>
         <div className="coach-head">คำแนะนำวันนี้{d.zone && <span> · {ZONE_ICON[d.zone]} {ZONE_LABEL[d.zone]}</span>}</div>
         <p>{coach(d)}</p>
