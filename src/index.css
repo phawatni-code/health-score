@@ -237,3 +237,5 @@ button.tile { cursor: pointer; }
 .tabbar button.on { color: var(--fg); }
 .tab-icon { display: grid; place-items: center; line-height: 1; }
 .tab-label { font-size: 10.5px; font-weight: 600; }
+.paste-box { display: flex; flex-direction: column; gap: 8px; }
+.field textarea { background: #07090c; border: 1px solid var(--line); border-radius: 12px; padding: 11px; color: var(--fg); font-size: 16px; width: 100%; resize: vertical; font-family: inherit; }

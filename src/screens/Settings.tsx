@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Card } from '../components/ui';
-import { importText, type ImportResult } from '../lib/parse';
+import { importPasted, importText, type ImportResult } from '../lib/parse';
 import { maxHrOf } from '../lib/score';
 import type { Profile, Store } from '../lib/types';
 
@@ -34,6 +34,26 @@ export function Settings({ store, onProfile, onImport, onSample, onClear }: Prop
       setBusy(false);
       if (fileRef.current) fileRef.current.value = '';
     }
+  };
+
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasted, setPasted] = useState('');
+  const doPaste = (text: string) => {
+    try {
+      setMsg({ ok: true, text: onImport([importPasted(text)]) });
+      setPasted('');
+      setPasteOpen(false);
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof Error ? e.message : 'นำเข้าไม่สำเร็จ' });
+    }
+  };
+  const pasteFromClipboard = async () => {
+    setMsg(null);
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text.trim()) return doPaste(text);
+    } catch { /* permission denied or unsupported: fall back to the text box */ }
+    setPasteOpen(true);
   };
 
   const backup = () => {
@@ -76,6 +96,15 @@ export function Settings({ store, onProfile, onImport, onSample, onClear }: Prop
         </p>
         <input ref={fileRef} type="file" accept=".csv,.json,text/csv,application/json" multiple hidden onChange={(e) => handleFiles(e.target.files)} />
         <button className="btn primary wide" disabled={busy} onClick={() => fileRef.current?.click()}>{busy ? 'กำลังอ่านไฟล์…' : 'เลือกไฟล์ CSV หรือ JSON'}</button>
+        <button className="btn wide" onClick={pasteFromClipboard}>วางลิงก์นำเข้าที่คัดลอกไว้</button>
+        {pasteOpen && (
+          <div className="paste-box">
+            <label className="field">แตะค้างในช่องนี้แล้วเลือก "วาง"
+              <textarea rows={3} value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder="https://…#import=…" />
+            </label>
+            <button className="btn primary wide" disabled={!pasted.trim()} onClick={() => doPaste(pasted)}>นำเข้า</button>
+          </div>
+        )}
         {msg && <p className={`small ${msg.ok ? 'good' : 'bad'}`}>{msg.text}</p>}
         <details className="howto">
           <summary>วิธี export จาก Health Auto Export</summary>

@@ -271,3 +271,20 @@ export function importText(text: string): ImportResult {
   }
   return importCSV(text);
 }
+
+/** Accepts an import link (…#import=CODE), a bare base64url CODE, or raw JSON/CSV text. */
+export function importPasted(input: string): ImportResult {
+  const t = input.trim();
+  if (!t) throw new Error('ไม่มีข้อความที่วาง');
+  if (t.startsWith('{') || t.startsWith('[') || t.includes('\n')) return importText(t);
+  const m = t.match(/#import=([A-Za-z0-9_-]+)/) ?? t.match(/^([A-Za-z0-9_-]{16,})$/);
+  if (!m) throw new Error('ไม่ใช่ลิงก์นำเข้าที่ถูกต้อง');
+  let text: string;
+  try {
+    const b64 = m[1].replace(/-/g, '+').replace(/_/g, '/');
+    text = new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
+  } catch {
+    throw new Error('ลิงก์นำเข้าไม่สมบูรณ์ ลองคัดลอกใหม่ทั้งลิงก์');
+  }
+  return importText(text);
+}

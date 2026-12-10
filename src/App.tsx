@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { emptyStore, loadStore, mergeDays, mergeLabs, saveStore } from './lib/store';
 import { computeScores } from './lib/score';
 import { makeSample } from './lib/sample';
-import { importText, type ImportResult } from './lib/parse';
+import { importPasted, type ImportResult } from './lib/parse';
 import type { Store } from './lib/types';
 import { Today } from './screens/Today';
 import { Sleep } from './screens/Sleep';
@@ -81,9 +81,7 @@ export default function App() {
     if (!m) return;
     window.history.replaceState(null, '', location.pathname + location.search);
     try {
-      const b64 = m[1].replace(/-/g, '+').replace(/_/g, '/');
-      const text = new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
-      setToast(onImport([importText(text)]));
+      setToast(onImport([importPasted(m[0])]));
     } catch {
       setToast('ลิงก์นำเข้าไม่ถูกต้อง');
     }
