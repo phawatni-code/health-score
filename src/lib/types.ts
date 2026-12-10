@@ -20,6 +20,8 @@ export type RawDay = {
   hrAvg?: number;
   hrMax?: number;
   hrBins?: number[]; // minutes per 5-bpm bin, bin 0 starts at HR_BIN_START
+  hr10?: (number | null)[]; // 144 slots: average HR per 10 minutes of the day (Apple Watch preferred)
+  hrvS?: [number, number][]; // individual HRV readings: [minute of day, ms]
 };
 
 export const HR_BIN_START = 30;
@@ -76,6 +78,10 @@ export type DayScore = RawDay & {
   hrvBase: number | null;
   rhrBase: number | null;
   respBase: number | null;
+  hrvDay?: number; // all-day average from Apple Health (kept for reference)
+  rhrDay?: number; // Apple's resting heart rate
+  hrvSrc: 'night' | 'day' | null; // which HRV fed Recovery
+  rhrSrc: 'night' | 'day' | null;
   sleepNeed: number;
   sleepPerf: number | null;
   sleepDebt: number;

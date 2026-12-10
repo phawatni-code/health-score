@@ -8,12 +8,26 @@ export function emptyStore(): Store {
   return { version: 1, days: {}, profile: { ...defaultProfile }, labs: [], sample: false };
 }
 
+// Data imported before the fix kept Buddhist years (2569-12-10); move it to 2026-12-10.
+const fixYear = (v?: string) => (v && Number(v.slice(0, 4)) > 2400 ? `${Number(v.slice(0, 4)) - 543}${v.slice(4)}` : v);
+function migrateDays(days: Record<string, RawDay>): Record<string, RawDay> {
+  if (!Object.keys(days).some((k) => Number(k.slice(0, 4)) > 2400)) return days;
+  const out: Record<string, RawDay> = {};
+  for (const d of Object.values(days)) {
+    const nd: RawDay = { ...d, date: fixYear(d.date)!, sleepStart: fixYear(d.sleepStart), sleepEnd: fixYear(d.sleepEnd) };
+    if (!nd.sleepStart) delete nd.sleepStart;
+    if (!nd.sleepEnd) delete nd.sleepEnd;
+    out[nd.date] = { ...(out[nd.date] ?? {}), ...nd };
+  }
+  return out;
+}
+
 export function loadStore(): Store {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return emptyStore();
     const s = JSON.parse(raw) as Store;
-    return { ...emptyStore(), ...s, profile: { ...defaultProfile, ...s.profile } };
+    return { ...emptyStore(), ...s, days: migrateDays(s.days ?? {}), labs: (s.labs ?? []).map((l) => ({ ...l, date: fixYear(l.date)! })), profile: { ...defaultProfile, ...s.profile } };
   } catch {
     return emptyStore();
   }

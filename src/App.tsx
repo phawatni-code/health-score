@@ -60,17 +60,18 @@ export default function App() {
     let days = store.sample && hasDays ? {} : store.days;
     let labs = store.labs;
     let profile = store.profile;
-    let dayCount = 0;
+    const dayKeys = new Set<string>();
     let hrDays = 0;
     let labCount = 0;
     for (const r of results) {
       days = mergeDays(days, r.days);
       labs = mergeLabs(labs, r.labs);
         if (r.profile) profile = { ...profile, ...r.profile };
-      dayCount += r.dayCount;
+      Object.keys(r.days).forEach((k) => dayKeys.add(k));
       hrDays += r.hrDays;
       labCount += r.labs.length;
     }
+    const dayCount = dayKeys.size;
     setStore({ ...store, days, labs, profile, sample: store.sample && !dayCount ? true : false, importedAt: new Date().toISOString() });
     setIdx(null);
     const parts = [];

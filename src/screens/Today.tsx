@@ -99,8 +99,8 @@ export function Today({ d, history, nav, goSleep, goTrends }: Props) {
       </Card>
 
       <div className="metrics">
-        <Metric label="HRV" unit="ms" v={d.hrv} base={d.hrvBase} better="higher" color="var(--good)" values={last14.map((r) => r.hrv ?? null)} />
-        <Metric label="ชีพจรขณะพัก" unit="bpm" v={d.rhr} base={d.rhrBase} better="lower" color="var(--bad)" values={last14.map((r) => r.rhr ?? null)} />
+        <Metric label={d.hrvSrc === 'night' ? 'HRV ตอนหลับ' : 'HRV (ทั้งวัน)'} unit="ms" v={d.hrv} base={d.hrvBase} better="higher" color="var(--good)" values={last14.map((r) => r.hrv ?? null)} />
+        <Metric label={d.rhrSrc === 'night' ? 'ชีพจรตอนหลับ' : 'ชีพจรขณะพัก'} unit="bpm" v={d.rhr} base={d.rhrBase} better="lower" color="var(--bad)" values={last14.map((r) => r.rhr ?? null)} />
         <Metric label="อัตราหายใจ" unit="/นาที" v={d.resp} base={d.respBase} better="lower" color="var(--strain)" values={last14.map((r) => r.resp ?? null)} dec />
         {last14.some((r) => r.spo2 != null) || !last14.some((r) => r.wristTemp != null) ? (
           <Metric label="SpO₂" unit="%" v={d.spo2} color="var(--sleep)" values={last14.map((r) => r.spo2 ?? null)} />

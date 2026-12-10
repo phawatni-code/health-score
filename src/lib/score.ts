@@ -70,8 +70,39 @@ export function targetFor(zone: Zone | null): [number, number] | null {
   return null;
 }
 
+const dayMin = (date: string) => Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) / 60000;
+const stampMin = (iso?: string) => (iso ? dayMin(iso) + Number(iso.slice(11, 13)) * 60 + Number(iso.slice(14, 16)) : null);
+
+/** HRV readings and heart rate taken between falling asleep and waking (window may start the previous evening). */
+function nightly(d: RawDay, prev: RawDay | undefined): { hrv: number | null; rhr: number | null } {
+  const st = stampMin(d.sleepStart);
+  const en = stampMin(d.sleepEnd);
+  if (st == null || en == null || en <= st) return { hrv: null, rhr: null };
+  const sources: [RawDay | undefined, number][] = [[d, dayMin(d.date)]];
+  if (prev && st < dayMin(d.date)) sources.push([prev, dayMin(prev.date)]);
+  const hrvVals: number[] = [];
+  const slots: number[] = [];
+  for (const [day, base] of sources) {
+    day?.hrvS?.forEach(([m, v]) => { const t = base + m; if (t >= st && t <= en) hrvVals.push(v); });
+    day?.hr10?.forEach((v, k) => { const t = base + k * 10; if (v != null && t >= st && t + 10 <= en) slots.push(v); });
+  }
+  // sleeping heart rate: average of the lowest 30 minutes (3 slots)
+  const low = slots.sort((a, b) => a - b).slice(0, 3);
+  return { hrv: hrvVals.length ? Math.exp(mean(hrvVals.map(Math.log))) : null, rhr: slots.length >= 12 ? mean(low) : null };
+}
+
 export function computeScores(raw: RawDay[], profile: Profile): DayScore[] {
   const days = [...raw].sort((a, b) => (a.date < b.date ? -1 : 1));
+  const night = days.map((d, i) => nightly(d, i > 0 && dayMin(days[i - 1].date) === dayMin(d.date) - 1440 ? days[i - 1] : undefined));
+  // pick overnight values when today and enough earlier days have them, so today and its baseline use the same kind of measurement
+  const pick = (i: number, key: 'hrv' | 'rhr') => {
+    const lo = Math.max(0, i - BASE_DAYS);
+    const nightToday = night[i][key];
+    const nightBase = night.slice(lo, i).map((n) => n[key]).filter((v): v is number => v != null);
+    if (nightToday != null && nightBase.length >= MIN_BASE) return { v: nightToday, base: nightBase, src: 'night' as const };
+    const dayBase = days.slice(lo, i).map((p) => p[key]).filter((v): v is number => v != null);
+    return { v: days[i][key] ?? null, base: dayBase, src: days[i][key] != null ? ('day' as const) : null };
+  };
   const maxHr = maxHrOf(profile);
   const out: DayScore[] = [];
 
@@ -114,17 +145,21 @@ export function computeScores(raw: RawDay[], profile: Profile): DayScore[] {
     }
 
     // ----- recovery -----
-    const hb = prevRaw.map((p) => p.hrv).filter((v): v is number => v != null).map(Math.log);
-    const rb = prevRaw.map((p) => p.rhr).filter((v): v is number => v != null);
+    const H = pick(i, 'hrv');
+    const R = pick(i, 'rhr');
+    const hrvV = H.v;
+    const rhrV = R.v;
+    const hb = H.base.map(Math.log);
+    const rb = R.base;
     const pb = prevRaw.map((p) => p.resp).filter((v): v is number => v != null);
     const tb = prevRaw.map((p) => p.wristTemp).filter((v): v is number => v != null);
     const hrvBase = hb.length >= MIN_BASE ? Math.exp(mean(hb)) : null;
     const rhrBase = rb.length >= MIN_BASE ? mean(rb) : null;
     const respBase = pb.length >= MIN_BASE ? mean(pb) : null;
     let recovery: number | null = null;
-    if (d.hrv != null && hb.length >= MIN_BASE) {
-      const parts: [number, number][] = [[0.5, clamp((Math.log(d.hrv) - mean(hb)) / Math.max(sd(hb), 0.05), -3, 3)]];
-      if (d.rhr != null && rhrBase != null) parts.push([0.2, clamp(-(d.rhr - rhrBase) / Math.max(sd(rb), 1), -3, 3)]);
+    if (hrvV != null && hb.length >= MIN_BASE) {
+      const parts: [number, number][] = [[0.5, clamp((Math.log(hrvV) - mean(hb)) / Math.max(sd(hb), 0.05), -3, 3)]];
+      if (rhrV != null && rhrBase != null) parts.push([0.2, clamp(-(rhrV - rhrBase) / Math.max(sd(rb), 1), -3, 3)]);
       if (sleepPerf != null) parts.push([0.2, clamp((sleepPerf - 85) / 12, -3, 3)]);
       if (d.resp != null && respBase != null) parts.push([0.1, clamp(-(d.resp - respBase) / Math.max(sd(pb), 0.3), -3, 3)]);
       const w = parts.reduce((s, p) => s + p[0], 0);
@@ -134,13 +169,19 @@ export function computeScores(raw: RawDay[], profile: Profile): DayScore[] {
 
     // ----- body signals -----
     const flags: string[] = [];
-    if (d.rhr != null && rhrBase != null && d.rhr - rhrBase >= 5) flags.push('ชีพจรขณะพักสูงกว่าปกติ');
+    if (rhrV != null && rhrBase != null && rhrV - rhrBase >= 5) flags.push('ชีพจรขณะพักสูงกว่าปกติ');
     if (d.resp != null && respBase != null && d.resp - respBase >= 1) flags.push('อัตราการหายใจขณะหลับสูงกว่าปกติ');
     if (d.wristTemp != null && tb.length >= MIN_BASE && d.wristTemp - mean(tb) >= 0.5) flags.push('อุณหภูมิข้อมือสูงกว่าปกติ');
-    if (d.hrv != null && hrvBase != null && d.hrv < hrvBase * 0.75) flags.push('HRV ต่ำกว่าปกติมาก');
+    if (hrvV != null && hrvBase != null && hrvV < hrvBase * 0.75) flags.push('HRV ต่ำกว่าปกติมาก');
 
     out.push({
       ...d,
+      hrv: hrvV ?? undefined,
+      rhr: rhrV ?? undefined,
+      hrvDay: d.hrv,
+      rhrDay: d.rhr,
+      hrvSrc: H.src,
+      rhrSrc: R.src,
       recovery,
       zone,
       baseDays: hb.length,

@@ -29,10 +29,13 @@ function parseStamp(v: unknown): { day: string; minutes: number; iso: string } |
     if (isNaN(d.getTime())) return null;
     m = ['', String(d.getFullYear()), pad(d.getMonth() + 1), pad(d.getDate()), pad(d.getHours()), pad(d.getMinutes())] as unknown as RegExpMatchArray;
   }
-  const day = `${m[1]}-${m[2]}-${m[3]}`;
+  // iPhones set to the Thai calendar export Buddhist years (2569 = 2026)
+  let year = Number(m[1]);
+  if (year > 2400) year -= 543;
+  const day = `${year}-${m[2]}-${m[3]}`;
   const hh = Number(m[4] ?? 0);
   const mm = Number(m[5] ?? 0);
-  const base = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 60000;
+  const base = Date.UTC(year, Number(m[2]) - 1, Number(m[3])) / 60000;
   return { day, minutes: base + hh * 60 + mm, iso: `${day}T${pad(hh)}:${pad(mm)}` };
 }
 
@@ -66,7 +69,19 @@ export function parseCSV(text: string): string[][] {
 }
 
 // ---------- accumulation ----------
-type Acc = { sums: Record<string, number>; counts: Record<string, number>; hr: { t: number; v: number }[]; sleepStart?: string; sleepEnd?: string };
+type Acc = {
+  sums: Record<string, number>;
+  counts: Record<string, number>;
+  hr: { t: number; v: number }[];
+  slotW: number[]; slotWn: number[]; slotO: number[]; slotOn: number[]; // 10-min HR: Watch vs other sources
+  hrvS: [number, number][];
+  watch: Record<string, boolean>;
+  sleepStart?: string;
+  sleepEnd?: string;
+};
+const isWatch = (src: unknown) => /watch/i.test(String(src ?? ''));
+// Fields where Apple Watch readings win over other sources on the same day (e.g. Google Health)
+const WATCH_FIRST = new Set(['hrv', 'rhr', 'resp', 'spo2']);
 
 const SUM_FIELDS = ['sleep', 'deep', 'rem', 'core', 'awake', 'inBed', 'steps', 'kcal', 'exMin'] as const;
 const AVG_FIELDS = ['hrv', 'rhr', 'resp', 'spo2', 'wristTemp', 'vo2', 'hrAvg'] as const;
@@ -74,7 +89,7 @@ const MAX_FIELDS = ['hrMax'] as const;
 
 function accFor(map: Map<string, Acc>, day: string): Acc {
   let a = map.get(day);
-  if (!a) { a = { sums: {}, counts: {}, hr: [] }; map.set(day, a); }
+  if (!a) { a = { sums: {}, counts: {}, hr: [], slotW: [], slotWn: [], slotO: [], slotOn: [], hrvS: [], watch: {} }; map.set(day, a); }
   return a;
 }
 
@@ -103,6 +118,17 @@ function finish(map: Map<string, Acc>): { days: Record<string, RawDay>; hrDays: 
     if (a.sleepEnd) d.sleepEnd = a.sleepEnd;
     if (d.sleep == null && (d.deep != null || d.rem != null || d.core != null)) d.sleep = (d.deep ?? 0) + (d.rem ?? 0) + (d.core ?? 0);
     for (const f of ['sleep', 'hrv', 'rhr', 'resp', 'vo2'] as const) if (!(Number(d[f]) > 0)) delete d[f];
+    if (a.slotWn.length || a.slotOn.length) {
+      const slots: (number | null)[] = [];
+      let any = 0;
+      for (let k = 0; k < 144; k++) {
+        const v = a.slotWn[k] ? a.slotW[k] / a.slotWn[k] : a.slotOn[k] ? a.slotO[k] / a.slotOn[k] : null;
+        slots.push(v == null ? null : Math.round(v * 10) / 10);
+        if (v != null) any++;
+      }
+      if (any >= 6) d.hr10 = slots;
+    }
+    if (a.hrvS.length) d.hrvS = a.hrvS.sort((x, y) => x[0] - y[0]);
     if (a.hr.length >= 12) {
       a.hr.sort((x, y) => x.t - y.t);
       const bins = new Array(HR_BIN_COUNT).fill(0);
@@ -221,7 +247,12 @@ function importHealthJSON(obj: { data?: { metrics?: Metric[] } }): ImportResult 
         const avg = num(e.Avg ?? e.avg ?? e.qty);
         add(a, 'hrAvg', avg);
         add(a, 'hrMax', num(e.Max ?? e.max));
-        if (fine && avg != null) a.hr.push({ t: s.minutes, v: avg });
+        if (fine && avg != null) {
+          a.hr.push({ t: s.minutes, v: avg });
+          const k = Math.floor((s.minutes % 1440) / 10);
+          if (isWatch(e.source)) { a.slotW[k] = (a.slotW[k] ?? 0) + avg; a.slotWn[k] = (a.slotWn[k] ?? 0) + 1; }
+          else { a.slotO[k] = (a.slotO[k] ?? 0) + avg; a.slotOn[k] = (a.slotOn[k] ?? 0) + 1; }
+        }
       }
     } else if (METRIC_MAP[name]) {
       const f = METRIC_MAP[name];
@@ -231,7 +262,15 @@ function importHealthJSON(obj: { data?: { metrics?: Metric[] } }): ImportResult 
         if (!s) continue;
         let v = num(e.qty ?? e.Avg);
         if (v != null && kj) v = v / 4.184;
-        add(accFor(map, s.day), f, v);
+        const a = accFor(map, s.day);
+        if (WATCH_FIRST.has(f) && v != null) {
+          if (isWatch(e.source)) {
+            if (!a.watch[f]) { a.watch[f] = true; delete a.sums[f]; delete a.counts[f]; }
+          } else if (a.watch[f]) continue;
+        }
+        add(a, f, v);
+        // individual HRV readings (not daily totals) keep their time for overnight HRV
+        if (f === 'hrv' && v != null && s.minutes % 1440 !== 0 && (isWatch(e.source) || !a.watch.hrv)) a.hrvS.push([s.minutes % 1440, Math.round(v * 10) / 10]);
       }
     }
   }

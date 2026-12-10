@@ -24,12 +24,12 @@ export function wearableAge(scores: DayScore[], profile: Profile): { age: number
     const ref = female ? 41 - 0.24 * age : 47 - 0.25 * age;
     parts.push({ key: 'vo2', label: 'VO2max (ล่าสุด)', value: `${r1(vo2)} ml/kg/min`, reference: `${r1(ref)}`, years: r1(clamp(-(vo2 - ref) * 0.8, -6, 6)) });
   }
-  const rhr = avgOf(recent, (r) => r.rhr);
+  const rhr = avgOf(recent, (r) => r.rhrDay ?? r.rhr);
   if (rhr != null) {
     const ref = female ? 64 : 62;
     parts.push({ key: 'rhr', label: 'ชีพจรขณะพัก', value: `${Math.round(rhr)} bpm`, reference: `${ref}`, years: r1(clamp((rhr - ref) * 0.3, -3, 5)) });
   }
-  const hrv = avgOf(recent, (r) => r.hrv);
+  const hrv = avgOf(recent, (r) => r.hrvDay ?? r.hrv);
   if (hrv != null) {
     const ref = 62 - 0.5 * age;
     parts.push({ key: 'hrv', label: 'HRV', value: `${Math.round(hrv)} ms`, reference: `${Math.round(ref)}`, years: r1(clamp(-(hrv - ref) * 0.15, -3, 4)) });
