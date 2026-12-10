@@ -158,8 +158,11 @@ export function computeScores(raw: RawDay[], profile: Profile): DayScore[] {
     const respBase = pb.length >= MIN_BASE ? mean(pb) : null;
     let recovery: number | null = null;
     if (hrvV != null && hb.length >= MIN_BASE) {
-      const parts: [number, number][] = [[0.5, clamp((Math.log(hrvV) - mean(hb)) / Math.max(sd(hb), 0.05), -3, 3)]];
-      if (rhrV != null && rhrBase != null) parts.push([0.2, clamp(-(rhrV - rhrBase) / Math.max(sd(rb), 1), -3, 3)]);
+      // Daytime HRV is noisy (moves with activity and stress). When HRV is daytime but heart rate is from the night,
+      // lean on sleeping heart rate instead: HRV 0.25 / sleeping HR 0.45 rather than 0.5 / 0.2.
+      const dayHrvNightHr = H.src === 'day' && R.src === 'night';
+      const parts: [number, number][] = [[dayHrvNightHr ? 0.25 : 0.5, clamp((Math.log(hrvV) - mean(hb)) / Math.max(sd(hb), 0.05), -3, 3)]];
+      if (rhrV != null && rhrBase != null) parts.push([dayHrvNightHr ? 0.45 : 0.2, clamp(-(rhrV - rhrBase) / Math.max(sd(rb), 1), -3, 3)]);
       if (sleepPerf != null) parts.push([0.2, clamp((sleepPerf - 85) / 12, -3, 3)]);
       if (d.resp != null && respBase != null) parts.push([0.1, clamp(-(d.resp - respBase) / Math.max(sd(pb), 0.3), -3, 3)]);
       const w = parts.reduce((s, p) => s + p[0], 0);
