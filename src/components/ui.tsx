@@ -31,10 +31,10 @@ export function Card({ title, right, children, id }: { title?: ReactNode; right?
 
 const cleanId = (id: string) => id.replace(/[^a-zA-Z0-9_-]/g, '');
 
-type RingProps = { value: number | null; max: number; color: string; size?: number; width?: number; glow?: boolean; label: string; children?: ReactNode; onClick?: () => void };
+type RingProps = { value: number | null; max: number; color: string; size?: number; width?: number; glow?: boolean; solid?: boolean; label: string; children?: ReactNode; onClick?: () => void };
 
 /** Progress ring with gradient stroke, optional soft glow and HTML content in the centre. */
-export function Ring({ value, max, color, size = 104, width, glow = false, label, children, onClick }: RingProps) {
+export function Ring({ value, max, color, size = 104, width, glow = false, solid = false, label, children, onClick }: RingProps) {
   const id = cleanId(useId());
   const sw = width ?? size * 0.085;
   const pad = glow ? sw * 0.9 : 0;
@@ -61,7 +61,7 @@ export function Ring({ value, max, color, size = 104, width, glow = false, label
         </defs>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--track)" strokeWidth={sw} />
         {glow && frac > 0 && arc({ stroke: color, filter: `url(#${id}f)`, opacity: 0.55 })}
-        {frac > 0 && arc({ stroke: `url(#${id}g)` })}
+        {frac > 0 && arc({ stroke: solid ? color : `url(#${id}g)` })}
       </svg>
       <div className="ring-center">{children}</div>
     </Tag>

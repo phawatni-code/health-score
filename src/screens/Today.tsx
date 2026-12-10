@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { Card, Gauge, Legend, Ring, Spark } from '../components/ui';
-import { clock, fmt0, fmt1, hm, longDate, shortDate, strainLabel, ZONE_ICON, ZONE_LABEL, zoneColor } from '../lib/format';
+import { clock, fmt0, fmt1, hm, shortDate, strainLabel, ZONE_ICON, ZONE_LABEL, zoneColor } from '../lib/format';
 import { MIN_BASE } from '../lib/score';
 import type { DayScore } from '../lib/types';
 
@@ -15,54 +15,64 @@ function coach(d: DayScore): string {
   return 'ร่างกายยังฟื้นตัวไม่ดี ควรเน้นพัก เดินเบาๆ หรือยืดเหยียด และเข้านอนเร็วขึ้นคืนนี้';
 }
 
-type Props = { d: DayScore; history: DayScore[]; prev: boolean; next: boolean; onPrev: () => void; onNext: () => void; goSleep: () => void };
+type Props = { d: DayScore; history: DayScore[]; prev: boolean; next: boolean; onPrev: () => void; onNext: () => void; goSleep: () => void; goTrends: () => void };
 
-export function Today({ d, history, prev, next, onPrev, onNext, goSleep }: Props) {
+export function Today({ d, history, prev, next, onPrev, onNext, goSleep, goTrends }: Props) {
   const zc = zoneColor(d.zone);
   const target = d.target;
   const last14 = history.slice(-14);
   const week = history.slice(-7);
   return (
     <div className="screen">
-      <header className="top">
-        <div>
-          <div className="eyebrow">{next ? longDate(d.date).split('ที่')[0] : 'วันนี้'}</div>
-          <h1 className="top-title">{shortDate(d.date)} {Number(d.date.slice(0, 4)) + 543}</h1>
-        </div>
-        <div className="top-nav">
-          <button className="icon-btn" onClick={onPrev} disabled={!prev} aria-label="วันก่อนหน้า"><Chevron dir="l" /></button>
-          <button className="icon-btn" onClick={onNext} disabled={!next} aria-label="วันถัดไป"><Chevron dir="r" /></button>
-        </div>
+      <header className="daybar">
+        <button className="day-arrow" onClick={onPrev} disabled={!prev} aria-label="วันก่อนหน้า"><Chevron dir="l" /></button>
+        <span className="day-pill">{next ? `${wd(d.date)} ${shortDate(d.date)}` : 'วันนี้'}</span>
+        <button className="day-arrow" onClick={onNext} disabled={!next} aria-label="วันถัดไป"><Chevron dir="r" /></button>
       </header>
 
-      <section className="hero" style={{ '--zc': zc } as CSSProperties}>
-        <Ring size={236} width={17} glow value={d.recovery} max={100} color={zc} label={`Recovery ${fmt0(d.recovery)}%`}>
-          <div className="hero-num">{fmt0(d.recovery)}<small>%</small></div>
-          <div className="hero-label">Recovery</div>
-          {d.zone && <div className="hero-zone" style={{ color: zc }}>{ZONE_ICON[d.zone]} {ZONE_LABEL[d.zone]}</div>}
-        </Ring>
-        <div className="hero-tiles">
-          <button className="tile" onClick={goSleep}>
-            <Ring size={58} width={6} value={d.sleepPerf} max={100} color="var(--sleep)" label={`การนอน ${fmt0(d.sleepPerf)}%`} />
-            <div>
-              <div className="tile-label">การนอน</div>
-              <div className="tile-value">{fmt0(d.sleepPerf)}<small>%</small></div>
-              <div className="tile-sub">{hm(d.sleep)} / {hm(d.sleepNeed)} ชม.</div>
-            </div>
-          </button>
-          <div className="tile">
-            <Ring size={58} width={6} value={d.strain} max={21} color="var(--strain)" label={`Strain ${fmt1(d.strain)}`} />
-            <div>
-              <div className="tile-label">Strain</div>
-              <div className="tile-value">{fmt1(d.strain)}</div>
-              <div className="tile-sub">{strainLabel(d.strain)}</div>
-            </div>
-          </div>
+      <div className="rings3">
+        <button className="r3" onClick={goSleep}>
+          <Ring size={104} width={8} solid value={d.sleepPerf} max={100} color="var(--sleep)" label={`การนอน ${fmt0(d.sleepPerf)}%`}>
+            <span className="r3-num">{fmt0(d.sleepPerf)}<small>%</small></span>
+          </Ring>
+          <span className="r3-label">การนอน <Chevron dir="r" size={12} /></span>
+        </button>
+        <button className="r3" onClick={goTrends}>
+          <Ring size={104} width={8} solid value={d.recovery} max={100} color={zc} label={`Recovery ${fmt0(d.recovery)}%`}>
+            <span className="r3-num">{fmt0(d.recovery)}<small>%</small></span>
+          </Ring>
+          <span className="r3-label lat">Recovery <Chevron dir="r" size={12} /></span>
+        </button>
+        <button className="r3" onClick={() => document.getElementById('strain')?.scrollIntoView({ behavior: 'smooth' })}>
+          <Ring size={104} width={8} solid value={d.strain} max={21} color="var(--strain)" label={`Strain ${fmt1(d.strain)}`}>
+            <span className="r3-num">{fmt1(d.strain)}</span>
+          </Ring>
+          <span className="r3-label lat">Strain <Chevron dir="r" size={12} /></span>
+        </button>
+      </div>
+
+      <div className="status2">
+        <BodySignals d={d} />
+        <StrainGoal d={d} />
+      </div>
+
+      <h2 className="section-title">วันของฉัน</h2>
+
+      <Card title="กิจกรรมวันนี้">
+        <button className="act" onClick={goSleep}>
+          <span className="act-badge" style={{ background: 'var(--sleep-tile)' }}><MoonIcon /> {hm(d.sleep)}</span>
+          <span className="act-name">การนอน</span>
+          <span className="act-time">{clock(d.sleepStart)}<br />{clock(d.sleepEnd)}</span>
+        </button>
+        <div className="act">
+          <span className="act-badge" style={{ background: 'var(--strain)' }}><BoltIcon /> {fmt1(d.strain)}</span>
+          <span className="act-name">เคลื่อนไหว<small>{fmt0(d.steps)} ก้าว · ออกกำลัง {fmt0(d.exMin)} นาที</small></span>
+          <span className="act-time">{fmt0(d.kcal)}<br /><small>kcal</small></span>
         </div>
-      </section>
+      </Card>
 
       <section className="coach" style={{ '--zc': zc } as CSSProperties}>
-        <div className="coach-head">คำแนะนำวันนี้</div>
+        <div className="coach-head">คำแนะนำวันนี้{d.zone && <span> · {ZONE_ICON[d.zone]} {ZONE_LABEL[d.zone]}</span>}</div>
         <p>{coach(d)}</p>
         {target && (
           <div className="coach-pills">
@@ -103,7 +113,7 @@ export function Today({ d, history, prev, next, onPrev, onNext, goSleep }: Props
         )}
       </div>
 
-      <Card title="Strain วันนี้" right={<span className="muted small">สเกล 0–21</span>}>
+      <Card id="strain" title="Strain วันนี้" right={<span className="muted small">สเกล 0–21</span>}>
         <div className="gauge-wrap">
           <Gauge value={d.strain} max={21} band={target} color="var(--strain)" size={224} ticks={[0, 21]} label={`Strain ${fmt1(d.strain)} จาก 21`}>
             <div className="gauge-num">{fmt1(d.strain)}</div>
@@ -133,14 +143,6 @@ export function Today({ d, history, prev, next, onPrev, onNext, goSleep }: Props
         </div>
       </Card>
 
-      <Card title="การนอนเมื่อคืน" right={<button className="link" onClick={goSleep}>รายละเอียด ›</button>}>
-        <div className="mini-stats three">
-          <div><span>หลับจริง</span><b>{hm(d.sleep)}</b></div>
-          <div><span>เข้านอน</span><b>{clock(d.sleepStart)}</b></div>
-          <div><span>ตื่น</span><b>{clock(d.sleepEnd)}</b></div>
-        </div>
-        <StageBar d={d} />
-      </Card>
     </div>
   );
 }
@@ -167,9 +169,9 @@ function Metric({ label, unit, v, base, better, color, values, dec }: { label: s
   );
 }
 
-function Chevron({ dir }: { dir: 'l' | 'r' }) {
+function Chevron({ dir, size = 18 }: { dir: 'l' | 'r'; size?: number }) {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d={dir === 'l' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} />
     </svg>
   );
@@ -198,4 +200,60 @@ export function StageBar({ d }: { d: DayScore }) {
       />
     </>
   );
+}
+
+function BodySignals({ d }: { d: DayScore }) {
+  const checks: boolean[] = [];
+  if (d.hrv != null) checks.push(!(d.hrvBase != null && d.hrv < d.hrvBase * 0.75));
+  if (d.rhr != null) checks.push(!(d.rhrBase != null && d.rhr - d.rhrBase >= 5));
+  if (d.resp != null) checks.push(!(d.respBase != null && d.resp - d.respBase >= 1));
+  if (d.wristTemp != null) checks.push(!d.flags.some((f) => f.startsWith('อุณหภูมิ')));
+  if (d.spo2 != null) checks.push(d.spo2 >= 95);
+  const ok = checks.filter(Boolean).length;
+  const all = checks.length;
+  const good = all > 0 && ok === all;
+  const color = !all ? 'var(--muted)' : good ? 'var(--good)' : ok >= all - 1 ? 'var(--warn)' : 'var(--bad)';
+  return (
+    <div className="status-card">
+      <h4>สัญญาณร่างกาย</h4>
+      <div className="status-row">
+        <span className="status-badge" style={{ color, background: `color-mix(in srgb, ${color} 18%, transparent)` }}>{good ? '✓' : all ? '!' : '–'}</span>
+        <div>
+          <b style={{ color }}>{!all ? 'ไม่มีข้อมูล' : good ? 'ปกติทุกค่า' : 'มีค่าผิดปกติ'}</b>
+          <small>{ok}/{all} ค่าปกติ</small>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StrainGoal({ d }: { d: DayScore }) {
+  const t = d.target;
+  const s = d.strain;
+  let status = 'ยังไม่มีเป้า';
+  let color = 'var(--muted)';
+  if (t && s != null) {
+    if (s < t[0]) { status = `อีก ${fmt1(t[0] - s)}`; color = 'var(--strain)'; }
+    else if (s <= t[1]) { status = 'ถึงเป้าแล้ว'; color = 'var(--good)'; }
+    else { status = 'เกินเป้า'; color = 'var(--warn)'; }
+  }
+  return (
+    <div className="status-card">
+      <h4>เป้า <span className="lat">STRAIN</span></h4>
+      <div className="status-row">
+        <span className="status-badge num" style={{ color, background: `color-mix(in srgb, ${color} 18%, transparent)` }}>{fmt1(s)}</span>
+        <div>
+          <b style={{ color }}>{status}</b>
+          <small>{t ? `เหมาะ ${t[0]}–${t[1]}` : 'รอข้อมูล Recovery'}</small>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MoonIcon() {
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></svg>;
+}
+function BoltIcon() {
+  return <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M13 2L4 14h7l-1 8 9-12h-7z" /></svg>;
 }

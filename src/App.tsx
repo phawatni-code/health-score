@@ -104,7 +104,7 @@ export default function App() {
             <button className="btn primary" onClick={() => setTab('settings')}>ไปหน้าตั้งค่า</button>
           </div>
         ) : tab === 'today' ? (
-          <Today d={day} history={history} prev={cur > 0} next={cur < last} onPrev={() => setIdx(cur - 1)} onNext={() => setIdx(cur + 1)} goSleep={() => setTab('sleep')} />
+          <Today d={day} history={history} prev={cur > 0} next={cur < last} onPrev={() => setIdx(cur - 1)} onNext={() => setIdx(cur + 1)} goSleep={() => setTab('sleep')} goTrends={() => setTab('trends')} />
         ) : tab === 'sleep' ? (
           <Sleep d={day} history={history} base={store.profile.sleepNeed} />
         ) : tab === 'trends' ? (

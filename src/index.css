@@ -1,10 +1,11 @@
 :root {
-  --bg: #000;
-  --card: #0f1317;
-  --card-hi: #161c22;
-  --card-2: #1a2129;
-  --line: rgba(255, 255, 255, 0.07);
-  --track: rgba(255, 255, 255, 0.08);
+  --bg: #101418;
+  --card: #1f262e;
+  --card-hi: #252d36;
+  --card-2: #2c353f;
+  --line: rgba(255, 255, 255, 0.06);
+  --track: rgba(255, 255, 255, 0.1);
+  --sleep-tile: #7d8fe0;
   --fg: #f4f7fa;
   --muted: #8b97a4;
   --good: #16c060;
@@ -26,7 +27,7 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); min-height: 100dvh; }
+body { margin: 0; background: linear-gradient(180deg, #2a323b 0, #1a2027 360px, var(--bg) 760px) no-repeat, var(--bg); min-height: 100dvh; }
 button { font: inherit; color: inherit; }
 h1, h2, h3, p { margin: 0; }
 
@@ -47,9 +48,9 @@ main { padding: 10px 16px calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 2
 .good { color: var(--good); }
 .bad { color: var(--bad); }
 
-.card { background: linear-gradient(180deg, var(--card-hi), var(--card)); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.card-head h3 { font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.card-head h3 { font-size: 12px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--muted); }
 
 .btn { background: var(--card-2); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; font-size: 14px; cursor: pointer; }
 .btn:disabled { opacity: 0.5; }
@@ -93,7 +94,7 @@ button.tile { cursor: pointer; }
 
 /* coach */
 .coach { position: relative; overflow: hidden; background: linear-gradient(135deg, color-mix(in srgb, var(--zc) 16%, var(--card)), var(--card) 60%); border: 1px solid color-mix(in srgb, var(--zc) 30%, transparent); border-radius: var(--radius); padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
-.coach-head { font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--zc); }
+.coach-head { font-size: 12px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--zc); }
 .coach p { font-size: 15.5px; line-height: 1.5; }
 .coach-pills { display: flex; flex-wrap: wrap; gap: 8px; }
 .pill { display: inline-flex; align-items: center; gap: 7px; background: rgba(255, 255, 255, 0.06); border-radius: 999px; padding: 6px 12px; font-size: 13px; color: var(--muted); }
@@ -114,7 +115,7 @@ button.tile { cursor: pointer; }
 
 /* metric tiles */
 .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.metric { background: linear-gradient(180deg, var(--card-hi), var(--card)); border: 1px solid var(--line); border-radius: 20px; padding: 14px 14px 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.metric { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 14px 14px 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .metric-label { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 .metric-value { font-family: var(--num); font-size: 30px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .metric-delta { font-size: 12px; font-weight: 600; }
@@ -232,10 +233,41 @@ button.tile { cursor: pointer; }
 .field input, .field select { background: #07090c; border: 1px solid var(--line); border-radius: 12px; padding: 11px; color: var(--fg); font-size: 16px; width: 100%; }
 
 /* tab bar */
-.tabbar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; background: rgba(0, 0, 0, 0.82); backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 10; }
-.tabbar button { flex: 1; max-width: 112px; height: var(--tabbar-h); background: none; border: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #5f6b77; cursor: pointer; }
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; background: rgba(16, 20, 24, 0.88); backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 10; }
+.tabbar button { flex: 1; max-width: 112px; height: var(--tabbar-h); background: none; border: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #77828e; cursor: pointer; }
 .tabbar button.on { color: var(--fg); }
 .tab-icon { display: grid; place-items: center; line-height: 1; }
 .tab-label { font-size: 10.5px; font-weight: 600; }
 .paste-box { display: flex; flex-direction: column; gap: 8px; }
 .field textarea { background: #07090c; border: 1px solid var(--line); border-radius: 12px; padding: 11px; color: var(--fg); font-size: 16px; width: 100%; resize: vertical; font-family: inherit; }
+
+/* home: day bar, three rings, status cards, activity list */
+.daybar { display: flex; align-items: center; justify-content: center; gap: 4px; margin: 8px auto 4px; background: rgba(255, 255, 255, 0.06); border-radius: 999px; padding: 4px; width: fit-content; }
+.day-arrow { background: none; border: 0; width: 40px; height: 36px; display: grid; place-items: center; color: var(--fg); cursor: pointer; border-radius: 999px; }
+.day-arrow:disabled { opacity: 0.25; }
+.day-pill { min-width: 132px; text-align: center; background: rgba(255, 255, 255, 0.09); border-radius: 999px; padding: 8px 18px; font-size: 14px; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase; }
+.rings3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 18px 0 6px; justify-items: center; }
+.r3 { background: none; border: 0; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; cursor: pointer; }
+.r3-num { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1; }
+.r3-num small { font-size: 0.55em; font-weight: 700; margin-left: 1px; }
+.r3-label { display: inline-flex; align-items: center; gap: 3px; font-size: 12.5px; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase; color: var(--fg); }
+.r3-label svg { opacity: 0.6; }
+.status2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
+.status-card { background: var(--card); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.status-card h4 { margin: 0; font-size: 13px; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase; line-height: 1.3; }
+.status-row { display: flex; align-items: center; gap: 12px; }
+.status-badge { flex: none; width: 40px; height: 40px; border-radius: 9px; display: grid; place-items: center; font-weight: 800; font-size: 18px; }
+.status-badge.num { font-size: 15px; font-variant-numeric: tabular-nums; }
+.status-row b { display: block; font-size: 13.5px; font-weight: 800; letter-spacing: 0.04em; line-height: 1.25; }
+.status-row small { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.section-title { font-size: 26px; font-weight: 800; letter-spacing: -0.01em; margin: 14px 0 -2px; }
+.act { display: grid; grid-template-columns: 116px 1fr auto; align-items: center; gap: 14px; background: var(--card-2); border: 0; border-radius: 14px; padding: 8px 14px 8px 8px; text-align: left; color: var(--fg); width: 100%; }
+button.act { cursor: pointer; }
+.act-badge { display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; border-radius: 10px; font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; color: #fff; }
+.act-name { font-size: 14px; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.act-name small { font-size: 11.5px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.act-time { font-size: 13px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; line-height: 1.5; border-right: 2px solid var(--muted); padding-right: 8px; }
+.act-time small { font-size: 11px; }
+
+/* wide tracking only for Latin labels (Thai reads badly when spaced out) */
+.lat { letter-spacing: 0.12em; }
