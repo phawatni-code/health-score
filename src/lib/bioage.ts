@@ -17,10 +17,12 @@ export function wearableAge(scores: DayScore[], profile: Profile): { age: number
   const recent = scores.slice(-30);
   const parts: AgeComponent[] = [];
 
-  const vo2 = avgOf(scores.slice(-90), (r) => r.vo2);
+  // VO2max: Apple re-estimates it every few days, so use the most recent value (within 90 days), not an average.
+  const lastVo2 = [...scores.slice(-90)].reverse().find((r) => r.vo2 != null);
+  const vo2 = lastVo2?.vo2 ?? null;
   if (vo2 != null) {
     const ref = female ? 41 - 0.24 * age : 47 - 0.25 * age;
-    parts.push({ key: 'vo2', label: 'VO2max', value: `${r1(vo2)} ml/kg/min`, reference: `${r1(ref)}`, years: r1(clamp(-(vo2 - ref) * 0.8, -6, 6)) });
+    parts.push({ key: 'vo2', label: 'VO2max (ล่าสุด)', value: `${r1(vo2)} ml/kg/min`, reference: `${r1(ref)}`, years: r1(clamp(-(vo2 - ref) * 0.8, -6, 6)) });
   }
   const rhr = avgOf(recent, (r) => r.rhr);
   if (rhr != null) {
