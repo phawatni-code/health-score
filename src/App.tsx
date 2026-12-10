@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { emptyStore, loadStore, mergeDays, mergeLabs, saveStore } from './lib/store';
 import { computeScores } from './lib/score';
 import { makeSample } from './lib/sample';
-import type { ImportResult } from './lib/parse';
+import { importText, type ImportResult } from './lib/parse';
 import type { Store } from './lib/types';
 import { Today } from './screens/Today';
 import { Sleep } from './screens/Sleep';
@@ -12,12 +12,15 @@ import { Settings } from './screens/Settings';
 
 type Tab = 'today' | 'sleep' | 'trends' | 'age' | 'settings';
 
-const TABS: { id: Tab; label: string; icon: string }[] = [
-  { id: 'today', label: 'วันนี้', icon: '◎' },
-  { id: 'sleep', label: 'การนอน', icon: '☾' },
-  { id: 'trends', label: 'แนวโน้ม', icon: '∿' },
-  { id: 'age', label: 'อายุร่างกาย', icon: '◷' },
-  { id: 'settings', label: 'ตั้งค่า', icon: '⚙' },
+const I = (d: ReactNode) => (
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{d}</svg>
+);
+const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
+  { id: 'today', label: 'วันนี้', icon: I(<><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5" strokeWidth="3" /></>) },
+  { id: 'sleep', label: 'การนอน', icon: I(<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />) },
+  { id: 'trends', label: 'แนวโน้ม', icon: I(<><path d="M3 17l5-5 4 3 8-8" /><path d="M15 7h5v5" /></>) },
+  { id: 'age', label: 'อายุร่างกาย', icon: I(<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" />) },
+  { id: 'settings', label: 'ตั้งค่า', icon: I(<><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></>) },
 ];
 
 export default function App() {
@@ -31,6 +34,12 @@ export default function App() {
 
   useEffect(() => { saveStore(store); }, [store]);
   useEffect(() => { window.scrollTo(0, 0); }, [tab]);
+  const [toast, setToast] = useState<string | null>(null);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 5000);
+    return () => clearTimeout(t);
+  }, [toast]);
 
   const scores = useMemo(() => computeScores(Object.values(store.days), store.profile), [store.days, store.profile]);
   const last = scores.length - 1;
@@ -39,7 +48,8 @@ export default function App() {
   const history = scores.slice(0, cur + 1);
 
   const onImport = (results: ImportResult[]): string => {
-    let days = store.sample ? {} : store.days;
+    const hasDays = results.some((r) => r.dayCount > 0);
+    let days = store.sample && hasDays ? {} : store.days;
     let labs = store.labs;
     let profile = store.profile;
     let dayCount = 0;
@@ -48,7 +58,7 @@ export default function App() {
     for (const r of results) {
       days = mergeDays(days, r.days);
       labs = mergeLabs(labs, r.labs);
-      if (r.kind === 'backup' && r.profile) profile = { ...profile, ...r.profile };
+        if (r.profile) profile = { ...profile, ...r.profile };
       dayCount += r.dayCount;
       hrDays += r.hrDays;
       labCount += r.labs.length;
@@ -62,8 +72,27 @@ export default function App() {
     return parts.length ? `นำเข้าแล้ว: ${parts.join(' · ')}` : 'ไม่พบข้อมูลที่ใช้ได้ในไฟล์';
   };
 
+  // One-tap import: #import=<base64url JSON>. The fragment never leaves the phone.
+  const hashDone = useRef(false);
+  useEffect(() => {
+    if (hashDone.current) return;
+    hashDone.current = true;
+    const m = location.hash.match(/^#import=([A-Za-z0-9_-]+)/);
+    if (!m) return;
+    window.history.replaceState(null, '', location.pathname + location.search);
+    try {
+      const b64 = m[1].replace(/-/g, '+').replace(/_/g, '/');
+      const text = new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
+      setToast(onImport([importText(text)]));
+    } catch {
+      setToast('ลิงก์นำเข้าไม่ถูกต้อง');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
     <div className="app">
+      {toast && <div className="toast" role="status" onClick={() => setToast(null)}>{toast}</div>}
       {store.sample && (
         <div className="banner" role="status">
           ข้อมูลตัวอย่าง (ไม่ใช่ของจริง) · <button className="link" onClick={() => setTab('settings')}>นำเข้าข้อมูลของคุณ</button>
@@ -77,7 +106,7 @@ export default function App() {
             <button className="btn primary" onClick={() => setTab('settings')}>ไปหน้าตั้งค่า</button>
           </div>
         ) : tab === 'today' ? (
-          <Today d={day} prev={cur > 0} next={cur < last} onPrev={() => setIdx(cur - 1)} onNext={() => setIdx(cur + 1)} goSleep={() => setTab('sleep')} />
+          <Today d={day} history={history} prev={cur > 0} next={cur < last} onPrev={() => setIdx(cur - 1)} onNext={() => setIdx(cur + 1)} goSleep={() => setTab('sleep')} />
         ) : tab === 'sleep' ? (
           <Sleep d={day} history={history} base={store.profile.sleepNeed} />
         ) : tab === 'trends' ? (

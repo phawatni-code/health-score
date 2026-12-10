@@ -59,27 +59,27 @@ export function Trends({ history }: { history: DayScore[] }) {
       </Card>
 
       <Card title="HRV">
-        <Legend items={[{ label: 'HRV (ms)', color: 'var(--strain)' }, { label: 'ค่าปกติ 30 วัน', color: 'var(--muted)', dash: true }]} />
+        <Legend items={[{ label: 'HRV (ms)', color: 'var(--good)' }, { label: 'ค่าปกติ 30 วัน', color: 'var(--muted)', dash: true }]} />
         <Chart
           dates={dates}
           ariaLabel="กราฟเส้น HRV เทียบค่าปกติ"
           valueFormat={(v) => (v == null ? '—' : `${fmt1(v)} ms`)}
           series={[
             { key: 'base', label: 'ค่าปกติ', color: 'var(--muted)', kind: 'line', dash: true, values: rows.map((r) => r.hrvBase) },
-            { key: 'hrv', label: 'HRV', color: 'var(--strain)', kind: 'line', values: rows.map((r) => r.hrv ?? null) },
+            { key: 'hrv', label: 'HRV', color: 'var(--good)', kind: 'line', area: true, values: rows.map((r) => r.hrv ?? null) },
           ]}
         />
       </Card>
 
       <Card title="ชีพจรขณะพัก">
-        <Legend items={[{ label: 'ชีพจรขณะพัก (bpm)', color: 'var(--strain)' }, { label: 'ค่าปกติ 30 วัน', color: 'var(--muted)', dash: true }]} />
+        <Legend items={[{ label: 'ชีพจรขณะพัก (bpm)', color: 'var(--bad)' }, { label: 'ค่าปกติ 30 วัน', color: 'var(--muted)', dash: true }]} />
         <Chart
           dates={dates}
           ariaLabel="กราฟเส้นชีพจรขณะพักเทียบค่าปกติ"
           valueFormat={(v) => (v == null ? '—' : `${fmt1(v)} bpm`)}
           series={[
             { key: 'base', label: 'ค่าปกติ', color: 'var(--muted)', kind: 'line', dash: true, values: rows.map((r) => r.rhrBase) },
-            { key: 'rhr', label: 'ชีพจรพัก', color: 'var(--strain)', kind: 'line', values: rows.map((r) => r.rhr ?? null) },
+            { key: 'rhr', label: 'ชีพจรพัก', color: 'var(--bad)', kind: 'line', area: true, values: rows.map((r) => r.rhr ?? null) },
           ]}
         />
       </Card>

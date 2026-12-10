@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { shortDate } from '../lib/format';
 
 export function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
@@ -29,36 +29,174 @@ export function Card({ title, right, children, id }: { title?: ReactNode; right?
   );
 }
 
-type RingProps = { value: number | null; max: number; color: string; label: string; display: string; unit?: string; size?: number; onClick?: () => void };
+const cleanId = (id: string) => id.replace(/[^a-zA-Z0-9_-]/g, '');
 
-export function Ring({ value, max, color, label, display, unit, size = 104, onClick }: RingProps) {
-  const sw = size * 0.085;
-  const r = (size - sw) / 2;
+type RingProps = { value: number | null; max: number; color: string; size?: number; width?: number; glow?: boolean; label: string; children?: ReactNode; onClick?: () => void };
+
+/** Progress ring with gradient stroke, optional soft glow and HTML content in the centre. */
+export function Ring({ value, max, color, size = 104, width, glow = false, label, children, onClick }: RingProps) {
+  const id = cleanId(useId());
+  const sw = width ?? size * 0.085;
+  const pad = glow ? sw * 0.9 : 0;
+  const r = (size - sw) / 2 - pad;
   const c = 2 * Math.PI * r;
   const frac = value == null ? 0 : Math.max(0, Math.min(1, value / max));
+  const arc = (extra: object) => (
+    <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={sw} strokeLinecap="round" strokeDasharray={`${c * frac} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} className="ring-arc" {...extra} />
+  );
+  const Tag = onClick ? 'button' : 'div';
   return (
-    <button className="ring" onClick={onClick} aria-label={`${label} ${display}${unit ?? ''}`}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+    <Tag className="ring" style={{ width: size, height: size }} onClick={onClick} aria-label={label} role={onClick ? undefined : 'img'}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden>
+        <defs>
+          <linearGradient id={`${id}g`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" style={{ stopColor: color, stopOpacity: 0.55 }} />
+            <stop offset="1" style={{ stopColor: color }} />
+          </linearGradient>
+          {glow && (
+            <filter id={`${id}f`} x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation={sw * 0.55} />
+            </filter>
+          )}
+        </defs>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--track)" strokeWidth={sw} />
-        <circle
-          className="ring-arc"
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          fill="none"
-          stroke={color}
-          strokeWidth={sw}
-          strokeLinecap="round"
-          strokeDasharray={`${c * frac} ${c}`}
-          transform={`rotate(-90 ${size / 2} ${size / 2})`}
-        />
-        <text x="50%" y="50%" dy="0.36em" textAnchor="middle" className="ring-num" style={{ fontSize: size * 0.27 }}>
-          {display}
-          {unit && <tspan className="ring-unit" style={{ fontSize: size * 0.12 }}>{unit}</tspan>}
-        </text>
+        {glow && frac > 0 && arc({ stroke: color, filter: `url(#${id}f)`, opacity: 0.55 })}
+        {frac > 0 && arc({ stroke: `url(#${id}g)` })}
       </svg>
-      <span className="ring-label">{label}</span>
-    </button>
+      <div className="ring-center">{children}</div>
+    </Tag>
+  );
+}
+
+const polar = (cx: number, cy: number, r: number, a: number) => [cx + r * Math.sin(a), cy - r * Math.cos(a)];
+const arcD = (cx: number, cy: number, r: number, a0: number, a1: number) => {
+  const [x0, y0] = polar(cx, cy, r, a0);
+  const [x1, y1] = polar(cx, cy, r, a1);
+  return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+};
+
+/** 240° gauge for 0–max with an optional highlighted target band. */
+export function Gauge({ value, max, color, band, size = 200, label, ticks = [], children }: { value: number | null; max: number; color: string; band?: [number, number] | null; size?: number; label: string; ticks?: number[]; children?: ReactNode }) {
+  const id = cleanId(useId());
+  const sw = size * 0.075;
+  const cx = size / 2;
+  const cy = size / 2;
+  const r = size / 2 - sw - 10;
+  const A = (Math.PI * 2) / 3; // ±120°
+  const ang = (v: number) => -A + (Math.max(0, Math.min(max, v)) / max) * 2 * A;
+  const h = size * 0.86;
+  return (
+    <div className="gauge" style={{ width: size, height: h }} role="img" aria-label={label}>
+      <svg width={size} height={h} viewBox={`0 0 ${size} ${h}`} aria-hidden>
+        <defs>
+          <linearGradient id={`${id}g`} x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0" style={{ stopColor: color, stopOpacity: 0.45 }} />
+            <stop offset="1" style={{ stopColor: color }} />
+          </linearGradient>
+          <filter id={`${id}f`} x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation={sw * 0.5} /></filter>
+        </defs>
+        <path d={arcD(cx, cy, r, -A, A)} stroke="var(--track)" strokeWidth={sw} fill="none" strokeLinecap="round" />
+        {band && <path d={arcD(cx, cy, r + sw * 0.95, ang(band[0]), ang(band[1]))} stroke={color} strokeOpacity={0.5} strokeWidth={sw * 0.28} fill="none" strokeLinecap="round" />}
+        {value != null && value > 0 && (
+          <>
+            <path d={arcD(cx, cy, r, -A, ang(value))} stroke={color} strokeWidth={sw} fill="none" strokeLinecap="round" filter={`url(#${id}f)`} opacity={0.5} />
+            <path d={arcD(cx, cy, r, -A, ang(value))} stroke={`url(#${id}g)`} strokeWidth={sw} fill="none" strokeLinecap="round" />
+          </>
+        )}
+        {ticks.map((t) => {
+          const [x, y] = polar(cx, cy, r, ang(t));
+          return <text key={t} x={x} y={y + sw * 1.5} dy="0.35em" textAnchor="middle" className="gauge-tick">{t}</text>;
+        })}
+      </svg>
+      <div className="gauge-center">{children}</div>
+    </div>
+  );
+}
+
+/** Small trend line with soft area fill; dashed baseline when given. */
+export function Spark({ values, color, base, height = 38 }: { values: (number | null)[]; color: string; base?: number | null; height?: number }) {
+  const id = cleanId(useId());
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const pts = values.map((v, i) => [i, v] as const).filter((p): p is readonly [number, number] => p[1] != null);
+  const W = Math.max(40, width);
+  let lo = Math.min(...pts.map((p) => p[1]), base ?? Infinity);
+  let hi = Math.max(...pts.map((p) => p[1]), base ?? -Infinity);
+  if (hi - lo < 1e-6) { hi += 1; lo -= 1; }
+  const pad = (hi - lo) * 0.15;
+  lo -= pad; hi += pad;
+  const x = (i: number) => 3 + (i / Math.max(1, values.length - 1)) * (W - 6);
+  const y = (v: number) => 3 + (1 - (v - lo) / (hi - lo)) * (height - 6);
+  const xy = pts.map(([i, v]) => [x(i), y(v)] as [number, number]);
+  const line = smoothPath(xy);
+  const last = xy[xy.length - 1];
+  return (
+    <div className="spark" ref={ref} style={{ height }}>
+      {width > 0 && pts.length > 1 && (
+        <svg width={W} height={height} aria-hidden>
+          <defs>
+            <linearGradient id={`${id}a`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" style={{ stopColor: color, stopOpacity: 0.35 }} />
+              <stop offset="1" style={{ stopColor: color, stopOpacity: 0 }} />
+            </linearGradient>
+          </defs>
+          {base != null && <line x1={0} x2={W} y1={y(base)} y2={y(base)} stroke="var(--muted)" strokeOpacity={0.6} strokeDasharray="3 3" />}
+          <path d={`${line}L${last[0]},${height}L${xy[0][0]},${height}Z`} fill={`url(#${id}a)`} />
+          <path d={line} fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" />
+          <circle cx={last[0]} cy={last[1]} r={3.5} fill={color} stroke="var(--card)" strokeWidth={1.5} />
+        </svg>
+      )}
+    </div>
+  );
+}
+
+/** Monotone cubic path through points (no overshoot). */
+export function smoothPath(p: [number, number][]): string {
+  if (p.length === 0) return '';
+  if (p.length < 3) return p.map((q, i) => `${i ? 'L' : 'M'}${q[0].toFixed(1)},${q[1].toFixed(1)}`).join('');
+  const n = p.length;
+  const d: number[] = [];
+  const m: number[] = [];
+  for (let i = 0; i < n - 1; i++) d.push((p[i + 1][1] - p[i][1]) / (p[i + 1][0] - p[i][0] || 1));
+  m[0] = d[0];
+  m[n - 1] = d[n - 2];
+  for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
+  for (let i = 0; i < n - 1; i++) {
+    if (d[i] === 0) { m[i] = 0; m[i + 1] = 0; continue; }
+    const a = m[i] / d[i];
+    const b = m[i + 1] / d[i];
+    const s = a * a + b * b;
+    if (s > 9) { const t = 3 / Math.sqrt(s); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
+  }
+  let out = `M${p[0][0].toFixed(1)},${p[0][1].toFixed(1)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const h = (p[i + 1][0] - p[i][0]) / 3;
+    out += `C${(p[i][0] + h).toFixed(1)},${(p[i][1] + m[i] * h).toFixed(1)} ${(p[i + 1][0] - h).toFixed(1)},${(p[i + 1][1] - m[i + 1] * h).toFixed(1)} ${p[i + 1][0].toFixed(1)},${p[i + 1][1].toFixed(1)}`;
+  }
+  return out;
+}
+
+/** Donut of parts with small gaps; centre content in HTML. */
+export function Donut({ parts, size = 132, label, children }: { parts: { value: number; color: string }[]; size?: number; label: string; children?: ReactNode }) {
+  const sw = size * 0.11;
+  const r = (size - sw) / 2;
+  const c = 2 * Math.PI * r;
+  const total = parts.reduce((s, p) => s + p.value, 0) || 1;
+  const gap = parts.filter((p) => p.value > 0).length > 1 ? sw * 0.9 : 0;
+  let acc = 0;
+  return (
+    <div className="ring" style={{ width: size, height: size }} role="img" aria-label={label}>
+      <svg width={size} height={size} aria-hidden>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--track)" strokeWidth={sw} />
+        {parts.map((p, i) => {
+          const len = (p.value / total) * c;
+          const off = acc;
+          acc += len;
+          if (len <= gap) return null;
+          return <circle key={i} cx={size / 2} cy={size / 2} r={r} fill="none" stroke={p.color} strokeWidth={sw} strokeLinecap="round" strokeDasharray={`${len - gap} ${c}`} strokeDashoffset={-off - gap / 2} transform={`rotate(-90 ${size / 2} ${size / 2})`} />;
+        })}
+      </svg>
+      <div className="ring-center">{children}</div>
+    </div>
   );
 }
 
@@ -89,7 +227,7 @@ export function Stat({ label, value, unit, base, better, note }: { label: string
   );
 }
 
-export type Series = { key: string; label: string; color: string; values: (number | null)[]; kind: 'bar' | 'line'; dash?: boolean };
+export type Series = { key: string; label: string; color: string; values: (number | null)[]; kind: 'bar' | 'line'; dash?: boolean; area?: boolean };
 
 type ChartProps = {
   dates: string[];
@@ -108,6 +246,7 @@ type ChartProps = {
 export function Chart({ dates, series, barColors, yMin, yMax, height = 180, yFormat = (v) => String(Math.round(v)), valueFormat, refs = [], ariaLabel }: ChartProps) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
+  const chartId = cleanId(useId());
   const W = Math.max(260, width);
   const H = height;
   const bars = series.filter((s) => s.kind === 'bar');
@@ -183,7 +322,8 @@ export function Chart({ dates, series, barColors, yMin, yMax, height = 180, yFor
                 const y1 = y(acc + v);
                 acc += v;
                 const color = bars.length === 1 && barColors?.[i] ? barColors[i]! : b.color;
-                return <rect key={`${d}-${bi}`} x={cx(i) - bw / 2} width={bw} y={y1} height={Math.max(0, y0 - y1 - (bars.length > 1 ? 1 : 0))} rx={Math.min(3, bw / 3)} fill={color} opacity={hover == null || hover === i ? 1 : 0.55} />;
+                const top = bi === bars.length - 1 || bars.slice(bi + 1).every((nb) => !nb.values[i]);
+                return <path key={`${d}-${bi}`} d={barPath(cx(i) - bw / 2, y1, bw, Math.max(0, y0 - y1 - (bars.length > 1 ? 1.5 : 0)), top ? Math.min(4, bw / 2.5) : 0)} fill={color} opacity={hover == null || hover === i ? 1 : 0.45} />;
               });
             })}
           {refs.map((r) => (
@@ -193,14 +333,35 @@ export function Chart({ dates, series, barColors, yMin, yMax, height = 180, yFor
             </g>
           ))}
           {lines.map((l) => {
-            let dpath = '';
-            let pen = false;
+            const segs: [number, number][][] = [];
+            let cur: [number, number][] = [];
             l.values.forEach((v, i) => {
-              if (v == null) { pen = false; return; }
-              dpath += `${pen ? 'L' : 'M'}${cx(i).toFixed(1)},${y(v).toFixed(1)}`;
-              pen = true;
+              if (v == null) { if (cur.length) segs.push(cur); cur = []; return; }
+              cur.push([cx(i), y(v)]);
             });
-            return <path key={l.key} d={dpath} fill="none" stroke={l.color} strokeWidth={2} strokeDasharray={l.dash ? '4 3' : undefined} strokeLinejoin="round" />;
+            if (cur.length) segs.push(cur);
+            const gid = `a${chartId}${l.key}`;
+            return (
+              <g key={l.key}>
+                {l.area && (
+                  <>
+                    <defs>
+                      <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" style={{ stopColor: l.color, stopOpacity: 0.32 }} />
+                        <stop offset="1" style={{ stopColor: l.color, stopOpacity: 0 }} />
+                      </linearGradient>
+                    </defs>
+                    {segs.filter((sg) => sg.length > 1).map((sg, k) => (
+                      <path key={k} d={`${smoothPath(sg)}L${sg[sg.length - 1][0]},${m.t + ih}L${sg[0][0]},${m.t + ih}Z`} fill={`url(#${gid})`} />
+                    ))}
+                  </>
+                )}
+                {segs.map((sg, k) => (
+                  <path key={k} d={smoothPath(sg)} fill="none" stroke={l.color} strokeWidth={l.dash ? 1.5 : 2.25} strokeDasharray={l.dash ? '4 3' : undefined} strokeLinecap="round" strokeOpacity={l.dash ? 0.8 : 1} />
+                ))}
+                {hover != null && l.values[hover] != null && !l.dash && <circle cx={cx(hover)} cy={y(l.values[hover]!)} r={4} fill={l.color} stroke="var(--card)" strokeWidth={2} />}
+              </g>
+            );
           })}
           {hover != null && <line x1={cx(hover)} x2={cx(hover)} y1={m.t} y2={m.t + ih} className="cross" />}
         </svg>
@@ -218,6 +379,12 @@ export function Chart({ dates, series, barColors, yMin, yMax, height = 180, yFor
       )}
     </div>
   );
+}
+
+function barPath(x: number, y: number, w: number, h: number, r: number) {
+  if (h <= 0) return '';
+  r = Math.min(r, h, w / 2);
+  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
 }
 
 function niceStep(raw: number) {

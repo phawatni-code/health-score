@@ -26,16 +26,22 @@ export function Age({ history, profile, labs, onSaveLabs }: { history: DayScore[
   return (
     <div className="screen">
       <h2 className="screen-title">อายุร่างกาย</h2>
+      <section className="age-main">
+        <div className="eyebrow">อายุร่างกายจากนาฬิกา · 30 วันล่าสุด</div>
+        <div className="age-big">{w ? fmt1(w.age) : '—'}<small>ปี</small></div>
+        {w && <span className={`delta-pill ${w.delta < 0 ? 'good' : w.delta > 0 ? 'bad' : ''}`}>{sign(w.delta)} ปี จากอายุจริง {profile.age}</span>}
+        <AgeScale real={profile.age} watch={w?.age ?? null} blood={p ? [p.low, p.high] : null} />
+      </section>
       <div className="age-hero">
         <div className="card age-card">
-          <div className="muted small">จากนาฬิกา (30 วันล่าสุด)</div>
+          <div className="muted small">จากนาฬิกา</div>
           <div className="big">{w ? fmt1(w.age) : '—'}<span className="big-unit">ปี</span></div>
-          <div className={`small ${w && w.delta < 0 ? 'good' : w && w.delta > 0 ? 'bad' : 'muted'}`}>{w ? `${sign(w.delta)} ปี จากอายุจริง ${profile.age}` : 'ยังไม่มีข้อมูล'}</div>
+          <div className={`small ${w && w.delta < 0 ? 'good' : w && w.delta > 0 ? 'bad' : 'muted'}`}>{w ? `${sign(w.delta)} ปี` : 'ยังไม่มีข้อมูล'}</div>
         </div>
         <div className="card age-card">
           <div className="muted small">จากผลเลือด (PhenoAge)</div>
-          <div className="big">{p ? (p.measuredCrp ? fmt1(p.low) : `${Math.round(p.low)}–${Math.round(p.high)}`) : '—'}<span className="big-unit">ปี</span></div>
-          <div className="muted small">{p ? (p.measuredCrp ? `ผลตรวจ ${shortDate(latest!.date)}` : 'ยังไม่มีค่า CRP จึงแสดงเป็นช่วง') : 'ต้องมีผลเลือด 8 ค่า'}</div>
+          <div className="big" style={{ color: 'var(--sleep)' }}>{p ? (p.measuredCrp ? fmt1(p.low) : `${Math.round(p.low)}–${Math.round(p.high)}`) : '—'}<span className="big-unit">ปี</span></div>
+          <div className="muted small">{p ? (p.measuredCrp ? `ผลตรวจ ${shortDate(latest!.date)}` : 'ไม่มีค่า CRP จึงแสดงเป็นช่วง') : 'ต้องมีผลเลือด 8 ค่า'}</div>
         </div>
       </div>
 
@@ -122,5 +128,26 @@ function LabForm({ initial, onSave }: { initial?: Labs; onSave: (l: Labs) => voi
       {err && <p className="bad small">{err}</p>}
       <button className="btn primary wide" type="submit">บันทึกผลตรวจ</button>
     </form>
+  );
+}
+
+function AgeScale({ real, watch, blood }: { real: number; watch: number | null; blood: [number, number] | null }) {
+  const lo = real - 15;
+  const hi = real + 15;
+  const pct = (v: number) => `${Math.max(0, Math.min(100, ((v - lo) / (hi - lo)) * 100))}%`;
+  return (
+    <div className="age-scale" role="img" aria-label={`อายุจริง ${real} ปี${watch != null ? `, อายุจากนาฬิกา ${watch.toFixed(1)} ปี` : ''}${blood ? `, อายุจากผลเลือด ${Math.round(blood[0])}–${Math.round(blood[1])} ปี` : ''}`}>
+      <div className="age-track">
+        {blood && <div className="age-band" style={{ left: pct(blood[0]), width: `calc(${pct(blood[1])} - ${pct(blood[0])})` }} />}
+        <div className="age-real" style={{ left: pct(real) }} />
+        {watch != null && <div className="age-dot" style={{ left: pct(watch) }} />}
+      </div>
+      <div className="age-ticks"><span>{lo}</span><span>อายุจริง {real}</span><span>{hi}</span></div>
+      <ul className="legend">
+        <li><span className="sw" style={{ background: 'var(--good)', borderRadius: 5 }} />นาฬิกา</li>
+        {blood && <li><span className="sw" style={{ background: 'var(--sleep)' }} />ผลเลือด</li>}
+        <li><span className="sw" style={{ background: 'var(--fg)', width: 2 }} />อายุจริง</li>
+      </ul>
+    </div>
   );
 }

@@ -264,7 +264,7 @@ export function importText(text: string): ImportResult {
     }
     if (Array.isArray(o.labs)) {
       const labs = o.labs.map((x) => cleanLabs(x as Record<string, unknown>)).filter((x): x is Labs => !!x);
-      return { kind: 'labs', days: {}, labs, dayCount: 0, hrDays: 0, fields: [] };
+      return { kind: 'labs', days: {}, labs, profile: o.profile, dayCount: 0, hrDays: 0, fields: [] };
     }
     if (o.data?.metrics) return importHealthJSON(o);
     throw new Error('ไม่รู้จักรูปแบบไฟล์ JSON นี้');

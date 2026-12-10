@@ -1,8 +1,8 @@
-import { Card, Chart, Legend, Stat } from '../components/ui';
+import { Card, Chart, Donut, Legend, Ring, Stat } from '../components/ui';
 import { clock, fmt0, hm, longDate } from '../lib/format';
 import { avg } from '../lib/score';
 import type { DayScore } from '../lib/types';
-import { STAGE_COLORS, StageBar } from './Today';
+import { STAGE_COLORS } from './Today';
 
 export function Sleep({ d, history, base }: { d: DayScore; history: DayScore[]; base: number }) {
   const strainAdd = Math.max(0, d.sleepNeed - base - d.sleepDebt * 0.5);
@@ -17,19 +17,34 @@ export function Sleep({ d, history, base }: { d: DayScore; history: DayScore[]; 
 
       <Card title="เมื่อคืน">
         <div className="sleep-hero">
-          <div>
-            <div className="big" style={{ color: 'var(--sleep)' }}>{fmt0(d.sleepPerf)}<span className="big-unit">%</span></div>
-            <div className="muted small">ได้นอนเทียบกับที่ร่างกายต้องการ</div>
-          </div>
-          <div className="sleep-times">
-            <div><span className="muted small">เข้านอน</span><b>{clock(d.sleepStart)}</b></div>
-            <div><span className="muted small">ตื่น</span><b>{clock(d.sleepEnd)}</b></div>
+          <Ring size={150} width={12} glow value={d.sleepPerf} max={100} color="var(--sleep)" label={`การนอน ${fmt0(d.sleepPerf)}%`}>
+            <div className="hero-num sm">{fmt0(d.sleepPerf)}<small>%</small></div>
+            <div className="hero-label">ของที่ต้องการ</div>
+          </Ring>
+          <div className="sleep-side">
+            <div><span className="muted small">หลับจริง</span><b>{hm(d.sleep)}<small> ชม.</small></b></div>
+            <div><span className="muted small">เข้านอน → ตื่น</span><b>{clock(d.sleepStart)} → {clock(d.sleepEnd)}</b></div>
+            <div><span className="muted small">ต้องการ</span><b>{hm(d.sleepNeed)}<small> ชม.</small></b></div>
           </div>
         </div>
-        <StageBar d={d} />
+        {d.deep != null && d.rem != null && d.sleep != null && (
+          <div className="stage-donut">
+            <Donut size={112} label="สัดส่วนช่วงการหลับ" parts={[{ value: d.deep, color: STAGE_COLORS.deep }, { value: d.rem, color: STAGE_COLORS.rem }, { value: d.core ?? Math.max(0, d.sleep - d.deep - d.rem), color: STAGE_COLORS.core }]}>
+              <div className="donut-num">{Math.round(((d.deep + d.rem) / d.sleep) * 100)}%</div>
+              <div className="hero-label">ลึก+REM</div>
+            </Donut>
+            <ul className="stage-list">
+              {[
+                ['หลับลึก', d.deep, STAGE_COLORS.deep, 'ซ่อมแซมร่างกาย'],
+                ['REM', d.rem, STAGE_COLORS.rem, 'ความจำ อารมณ์'],
+                ['หลับตื้น', d.core ?? Math.max(0, d.sleep - d.deep - d.rem), STAGE_COLORS.core, 'ส่วนใหญ่ของคืน'],
+              ].map(([n, v, c, note]) => (
+                <li key={n as string}><i style={{ background: c as string }} /><span>{n as string}<em>{note as string}</em></span><b>{hm(v as number)}</b><small>{Math.round(((v as number) / d.sleep!) * 100)}%</small></li>
+              ))}
+            </ul>
+          </div>
+        )}
         <div className="stats">
-          <Stat label="หลับจริง" value={hm(d.sleep)} unit="ชม." />
-          <Stat label="ต้องการ" value={hm(d.sleepNeed)} unit="ชม." />
           <Stat label="ความสม่ำเสมอ" value={fmt0(d.consistency)} unit="%" note="เวลาเข้านอน/ตื่นเทียบ 4 คืนก่อน" />
           <Stat label="ประสิทธิภาพ" value={fmt0(d.efficiency)} unit="%" note="เวลาหลับ ÷ เวลาบนเตียง" />
           <Stat label="หนี้นอนสะสม" value={hm(d.sleepDebt)} unit="ชม." note="เฉลี่ยที่ขาด 3 คืนล่าสุด" />

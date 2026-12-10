@@ -1,9 +1,12 @@
-import { Card, Legend, Ring, Stat } from '../components/ui';
-import { clock, fmt0, fmt1, hm, longDate, strainLabel, ZONE_ICON, ZONE_LABEL, zoneColor } from '../lib/format';
+import type { CSSProperties } from 'react';
+import { Card, Gauge, Legend, Ring, Spark } from '../components/ui';
+import { clock, fmt0, fmt1, hm, longDate, shortDate, strainLabel, ZONE_ICON, ZONE_LABEL, zoneColor } from '../lib/format';
 import { MIN_BASE } from '../lib/score';
 import type { DayScore } from '../lib/types';
 
 const ZONE_NAMES = ['โซน 1', 'โซน 2', 'โซน 3', 'โซน 4', 'โซน 5'];
+const WD = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+const wd = (s: string) => WD[new Date(`${s.slice(0, 10)}T00:00:00Z`).getUTCDay()];
 
 function coach(d: DayScore): string {
   if (d.recovery == null) return `กำลังเรียนรู้ค่าปกติของคุณ (มีข้อมูล HRV ย้อนหลัง ${d.baseDays}/${MIN_BASE} วัน) ใส่นาฬิกานอนต่ออีกไม่กี่คืนก็จะเริ่มคำนวณ Recovery ได้`;
@@ -12,70 +15,108 @@ function coach(d: DayScore): string {
   return 'ร่างกายยังฟื้นตัวไม่ดี ควรเน้นพัก เดินเบาๆ หรือยืดเหยียด และเข้านอนเร็วขึ้นคืนนี้';
 }
 
-export function Today({ d, prev, next, onPrev, onNext, goSleep }: { d: DayScore; prev: boolean; next: boolean; onPrev: () => void; onNext: () => void; goSleep: () => void }) {
+type Props = { d: DayScore; history: DayScore[]; prev: boolean; next: boolean; onPrev: () => void; onNext: () => void; goSleep: () => void };
+
+export function Today({ d, history, prev, next, onPrev, onNext, goSleep }: Props) {
   const zc = zoneColor(d.zone);
   const target = d.target;
-  const strainPct = (v: number) => `${(v / 21) * 100}%`;
+  const last14 = history.slice(-14);
+  const week = history.slice(-7);
   return (
     <div className="screen">
-      <div className="day-nav">
-        <button className="icon-btn" onClick={onPrev} disabled={!prev} aria-label="วันก่อนหน้า">‹</button>
-        <div className="day-title">{longDate(d.date)}</div>
-        <button className="icon-btn" onClick={onNext} disabled={!next} aria-label="วันถัดไป">›</button>
-      </div>
+      <header className="top">
+        <div>
+          <div className="eyebrow">{next ? longDate(d.date).split('ที่')[0] : 'วันนี้'}</div>
+          <h1 className="top-title">{shortDate(d.date)} {Number(d.date.slice(0, 4)) + 543}</h1>
+        </div>
+        <div className="top-nav">
+          <button className="icon-btn" onClick={onPrev} disabled={!prev} aria-label="วันก่อนหน้า"><Chevron dir="l" /></button>
+          <button className="icon-btn" onClick={onNext} disabled={!next} aria-label="วันถัดไป"><Chevron dir="r" /></button>
+        </div>
+      </header>
 
-      <div className="rings">
-        <Ring label="การนอน" value={d.sleepPerf} max={100} color="var(--sleep)" display={fmt0(d.sleepPerf)} unit="%" onClick={goSleep} />
-        <Ring label="Recovery" value={d.recovery} max={100} color={zc} display={fmt0(d.recovery)} unit="%" size={128} />
-        <Ring label="Strain" value={d.strain} max={21} color="var(--strain)" display={fmt1(d.strain)} />
-      </div>
+      <section className="hero" style={{ '--zc': zc } as CSSProperties}>
+        <Ring size={236} width={17} glow value={d.recovery} max={100} color={zc} label={`Recovery ${fmt0(d.recovery)}%`}>
+          <div className="hero-num">{fmt0(d.recovery)}<small>%</small></div>
+          <div className="hero-label">Recovery</div>
+          {d.zone && <div className="hero-zone" style={{ color: zc }}>{ZONE_ICON[d.zone]} {ZONE_LABEL[d.zone]}</div>}
+        </Ring>
+        <div className="hero-tiles">
+          <button className="tile" onClick={goSleep}>
+            <Ring size={58} width={6} value={d.sleepPerf} max={100} color="var(--sleep)" label={`การนอน ${fmt0(d.sleepPerf)}%`} />
+            <div>
+              <div className="tile-label">การนอน</div>
+              <div className="tile-value">{fmt0(d.sleepPerf)}<small>%</small></div>
+              <div className="tile-sub">{hm(d.sleep)} / {hm(d.sleepNeed)} ชม.</div>
+            </div>
+          </button>
+          <div className="tile">
+            <Ring size={58} width={6} value={d.strain} max={21} color="var(--strain)" label={`Strain ${fmt1(d.strain)}`} />
+            <div>
+              <div className="tile-label">Strain</div>
+              <div className="tile-value">{fmt1(d.strain)}</div>
+              <div className="tile-sub">{strainLabel(d.strain)}</div>
+            </div>
+          </div>
+        </div>
+      </section>
 
-      <Card>
-        <div className="coach">
-          {d.zone && (
-            <div className="zone-pill" style={{ color: zc }}>
-              {ZONE_ICON[d.zone]} {ZONE_LABEL[d.zone]}
+      <section className="coach" style={{ '--zc': zc } as CSSProperties}>
+        <div className="coach-head">คำแนะนำวันนี้</div>
+        <p>{coach(d)}</p>
+        {target && (
+          <div className="coach-pills">
+            <span className="pill"><i style={{ background: 'var(--strain)' }} />Strain เป้าหมาย <b>{target[0]}–{target[1]}</b></span>
+            <span className="pill"><i style={{ background: 'var(--sleep)' }} />นอนคืนนี้ <b>{hm(d.sleepNeed)}</b> ชม.</span>
+          </div>
+        )}
+        {d.flags.length > 0 && (
+          <div className="flags">
+            {d.flags.map((f) => <div key={f} className="flag">▲ {f}</div>)}
+            {d.flags.length >= 2 && <div className="muted small">สัญญาณหลายอย่างผิดปกติพร้อมกัน อาจกำลังเริ่มป่วยหรือพักไม่พอ</div>}
+          </div>
+        )}
+      </section>
+
+      <Card title="Recovery 7 วัน">
+        <div className="week" role="img" aria-label={`Recovery 7 วันล่าสุด: ${week.map((r) => `${shortDate(r.date)} ${fmt0(r.recovery)}%`).join(', ')}`}>
+          {week.map((r) => (
+            <div key={r.date} className={`week-col ${r.date === d.date ? 'on' : ''}`}>
+              <span className="week-val">{fmt0(r.recovery)}</span>
+              <div className="week-track">
+                <div className="week-bar" style={{ height: `${Math.max(4, r.recovery ?? 0)}%`, background: zoneColor(r.zone) }} />
+              </div>
+              <span className="week-day">{wd(r.date)}</span>
             </div>
-          )}
-          <p>{coach(d)}</p>
-          {target && (
-            <p className="muted">
-              Strain ที่แนะนำวันนี้ <b className="fg">{target[0]}–{target[1]}</b> · ควรนอนคืนนี้ <b className="fg">{hm(d.sleepNeed)}</b> ชม.
-            </p>
-          )}
-          {d.flags.length > 0 && (
-            <div className="flags">
-              {d.flags.map((f) => (
-                <div key={f} className="flag">▲ {f}</div>
-              ))}
-              {d.flags.length >= 2 && <div className="muted small">สัญญาณหลายอย่างผิดปกติพร้อมกัน อาจกำลังเริ่มป่วยหรือพักไม่พอ</div>}
-            </div>
-          )}
+          ))}
         </div>
       </Card>
 
-      <Card title="Recovery" right={<span className="muted small">เทียบค่าเฉลี่ย 30 วันก่อนหน้า</span>}>
-        <div className="stats">
-          <Stat label="HRV" value={fmt0(d.hrv)} unit="ms" better="higher" base={{ value: d.hrvBase, text: `ปกติ ${fmt0(d.hrvBase)}` }} />
-          <Stat label="ชีพจรขณะพัก" value={fmt0(d.rhr)} unit="bpm" better="lower" base={{ value: d.rhrBase, text: `ปกติ ${fmt0(d.rhrBase)}` }} />
-          <Stat label="อัตราหายใจ" value={fmt1(d.resp)} unit="/นาที" better="lower" base={{ value: d.respBase, text: `ปกติ ${fmt1(d.respBase)}` }} />
-          <Stat label="SpO₂" value={fmt0(d.spo2)} unit="%" />
-        </div>
-      </Card>
+      <div className="metrics">
+        <Metric label="HRV" unit="ms" v={d.hrv} base={d.hrvBase} better="higher" color="var(--good)" values={last14.map((r) => r.hrv ?? null)} />
+        <Metric label="ชีพจรขณะพัก" unit="bpm" v={d.rhr} base={d.rhrBase} better="lower" color="var(--bad)" values={last14.map((r) => r.rhr ?? null)} />
+        <Metric label="อัตราหายใจ" unit="/นาที" v={d.resp} base={d.respBase} better="lower" color="var(--strain)" values={last14.map((r) => r.resp ?? null)} dec />
+        {last14.some((r) => r.spo2 != null) || !last14.some((r) => r.wristTemp != null) ? (
+          <Metric label="SpO₂" unit="%" v={d.spo2} color="var(--sleep)" values={last14.map((r) => r.spo2 ?? null)} />
+        ) : (
+          <Metric label="อุณหภูมิข้อมือ" unit="°C" v={d.wristTemp} color="var(--warn)" values={last14.map((r) => r.wristTemp ?? null)} dec />
+        )}
+      </div>
 
-      <Card title="Strain" right={<span className="muted small">{strainLabel(d.strain)}</span>}>
-        <div className="strain-bar" aria-label={`Strain ${fmt1(d.strain)} จาก 21`}>
-          {target && <div className="strain-target" style={{ left: strainPct(target[0]), width: strainPct(target[1] - target[0]) }} />}
-          {d.strain != null && <div className="strain-fill" style={{ width: strainPct(d.strain) }} />}
+      <Card title="Strain วันนี้" right={<span className="muted small">สเกล 0–21</span>}>
+        <div className="gauge-wrap">
+          <Gauge value={d.strain} max={21} band={target} color="var(--strain)" size={224} ticks={[0, 21]} label={`Strain ${fmt1(d.strain)} จาก 21`}>
+            <div className="gauge-num">{fmt1(d.strain)}</div>
+            <div className="hero-label">{strainLabel(d.strain)}</div>
+          </Gauge>
         </div>
-        <div className="strain-scale">{[0, 10, 14, 18, 21].map((v) => <span key={v} style={{ left: strainPct(v) }}>{v}</span>)}</div>
-        {target && <p className="muted small">แถบจาง = ช่วง Strain ที่เหมาะกับ Recovery วันนี้</p>}
+        {target && <p className="muted small center">เส้นบางด้านนอก = ช่วง Strain ที่เหมาะกับ Recovery วันนี้ ({target[0]}–{target[1]})</p>}
         {d.zoneMin ? (
           <div className="zones">
             {d.zoneMin.map((m, i) => (
               <div className="zone-row" key={i}>
                 <span className="zone-name">{ZONE_NAMES[i]}</span>
-                <div className="zone-track"><div className="zone-fill" style={{ width: `${Math.min(100, (m / Math.max(30, ...d.zoneMin!)) * 100)}%`, opacity: 0.45 + i * 0.13 }} /></div>
+                <div className="zone-track"><div className="zone-fill" style={{ width: `${Math.min(100, (m / Math.max(30, ...d.zoneMin!)) * 100)}%`, opacity: 0.4 + i * 0.15 }} /></div>
                 <span className="zone-min">{m} นาที</span>
               </div>
             ))}
@@ -84,22 +125,53 @@ export function Today({ d, prev, next, onPrev, onNext, goSleep }: { d: DayScore;
         ) : (
           <p className="muted small">ไม่มีข้อมูลชีพจรรายนาทีของวันนี้ จึงประมาณ Strain จากพลังงานที่เผาผลาญและนาทีออกกำลัง</p>
         )}
-        <div className="stats">
-          <Stat label="ก้าว" value={fmt0(d.steps)} />
-          <Stat label="พลังงานเคลื่อนไหว" value={fmt0(d.kcal)} unit="kcal" />
-          <Stat label="ออกกำลัง" value={fmt0(d.exMin)} unit="นาที" />
-          <Stat label="ชีพจรสูงสุด" value={fmt0(d.hrMax)} unit="bpm" />
+        <div className="mini-stats">
+          <div><span>ก้าว</span><b>{fmt0(d.steps)}</b></div>
+          <div><span>kcal</span><b>{fmt0(d.kcal)}</b></div>
+          <div><span>ออกกำลัง</span><b>{fmt0(d.exMin)}<small> นาที</small></b></div>
+          <div><span>ชีพจรสูงสุด</span><b>{fmt0(d.hrMax)}</b></div>
         </div>
       </Card>
 
-      <Card title="การนอนเมื่อคืน" right={<button className="link" onClick={goSleep}>ดูรายละเอียด ›</button>}>
-        <div className="stats">
-          <Stat label="หลับจริง" value={hm(d.sleep)} unit="ชม." note={`ต้องการ ${hm(d.sleepNeed)}`} />
-          <Stat label="เข้านอน – ตื่น" value={`${clock(d.sleepStart)}–${clock(d.sleepEnd)}`} />
+      <Card title="การนอนเมื่อคืน" right={<button className="link" onClick={goSleep}>รายละเอียด ›</button>}>
+        <div className="mini-stats three">
+          <div><span>หลับจริง</span><b>{hm(d.sleep)}</b></div>
+          <div><span>เข้านอน</span><b>{clock(d.sleepStart)}</b></div>
+          <div><span>ตื่น</span><b>{clock(d.sleepEnd)}</b></div>
         </div>
         <StageBar d={d} />
       </Card>
     </div>
+  );
+}
+
+function Metric({ label, unit, v, base, better, color, values, dec }: { label: string; unit: string; v: number | undefined | null; base?: number | null; better?: 'higher' | 'lower'; color: string; values: (number | null)[]; dec?: boolean }) {
+  const f = dec ? fmt1 : fmt0;
+  let cls = 'muted';
+  let txt = base != null ? `ปกติ ${f(base)}` : '14 วัน';
+  if (v != null && base != null && better) {
+    const diff = v - base;
+    if (Math.abs(diff) / Math.max(1e-6, base) >= 0.03) {
+      const good = better === 'higher' ? diff > 0 : diff < 0;
+      cls = good ? 'good' : 'bad';
+      txt = `${diff > 0 ? '↑' : '↓'} ${f(Math.abs(diff))} จากปกติ`;
+    }
+  }
+  return (
+    <div className="metric">
+      <div className="metric-label">{label}</div>
+      <div className="metric-value">{f(v)}<small>{unit}</small></div>
+      <div className={`metric-delta ${cls}`}>{txt}</div>
+      <Spark values={values} color={color} base={base} />
+    </div>
+  );
+}
+
+function Chevron({ dir }: { dir: 'l' | 'r' }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={dir === 'l' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} />
+    </svg>
   );
 }
 
